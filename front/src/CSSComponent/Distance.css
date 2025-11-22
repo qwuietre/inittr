@@ -1,0 +1,72 @@
+:root {
+    --primary-color: #4A55A2;
+    --sky-blue-solid: #8EBBFF;
+    --success-color: #5DC484;
+    --danger-color: #EE5D5D;
+    --text-color-dark: #2D3748;
+    --text-color-light: #718096;
+    --border-color: #E2E8F0;
+    --background-color: #FFFFFF;
+    --container-bg-color: #F7FAFC;
+}
+
+.distance-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 20px;
+    background: linear-gradient(to top, #EAF6FF, #FFFFFF);
+    font-family: 'Noto Sans KR', sans-serif;
+    text-align: center;
+}
+
+.distance-container h1 {
+    color: var(--text-color-dark);
+    font-size: 2.5em;
+    margin-bottom: 30px;
+}
+
+.distance-status-box {
+    background-color: var(--background-color);
+    padding: 40px;
+    border-radius: 16px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+    border: 1px solid var(--border-color);
+    width: 100%;
+    max-width: 500px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+}
+
+.distance-message {
+    font-size: 1.2em;
+    font-weight: 500;
+    color: var(--text-color-dark);
+    line-height: 1.6;
+}
+
+.distance-message.success {
+    color: var(--success-color);
+}
+
+.distance-message.error {
+    color: var(--danger-color);
+}
+
+.distance-loading-spinner {
+    border: 5px solid var(--container-bg-color);
+    border-top: 5px solid var(--sky-blue-solid);
+    border-radius: 50%;
+    width: 50px;
+    height: 50px;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}

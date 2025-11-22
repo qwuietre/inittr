@@ -1,0 +1,11 @@
+{
+  "version": "1.0",
+  "apis": [
+    {
+      "identifier": "nuitee-lite-api",
+      "source": "@nuitee-lite-api/v3.0.0#45i1wk2ym9l4cjpx",
+      "integrity": "sha512-XPBt7/KDynwkKeniJ0eTtj2r4GFxP9l7Jcig02eOpDmy+OZwb7bgmGi/BibYdFW3JGleSo7xqhhWQAc3/isJeA==",
+      "installerVersion": "6.1.3"
+    }
+  ]
+}

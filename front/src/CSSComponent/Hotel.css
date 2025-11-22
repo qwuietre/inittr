@@ -1,0 +1,279 @@
+:root {
+    --primary-color: #4A55A2;
+    --sky-blue-solid: #8EBBFF;
+    --sky-blue-hover: #7AA8F9;
+    --sky-blue-border: #7FA5E6;
+    --text-color-dark: #2D3748;
+    --text-color-light: #718096;
+    --border-color: #E2E8F0;
+    --background-color: #FFFFFF;
+    --container-bg-color: #F7FAFC;
+}
+
+.hotel-search-container {
+    max-width: 800px;
+    margin: 42px auto;
+    padding: 42px;
+    font-family: 'Noto Sans KR', sans-serif;
+    background-color: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(10px);
+    border-radius: 20px;
+    box-shadow: 0 15px 35px rgba(66, 133, 244, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    position: relative;
+}
+
+.hotel-search-container h2,
+.hotel-search-container h3 {
+    text-align: center;
+    color: var(--text-color-dark);
+    margin-bottom: 26px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+}
+
+.error-message, .success-message, .save-message {
+    padding: 13px;
+    margin: 16px 0;
+    border-radius: 8px;
+    text-align: center;
+    border-width: 1px;
+    border-style: solid;
+}
+
+.hotel-back-button {
+    position: absolute;
+    top: 25px;
+    right: 25px;
+    background-color: transparent;
+    color: #718096;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    padding: 8px 12px;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+    font-size: 0.9em;
+    font-weight: 500;
+}
+
+.hotel-back-button:hover {
+    background-color: #F7FAFC;
+    color: #2D3748;
+}
+
+.success-message { color: #2F855A; background-color: #E6FFFA; border-color: #B2F5EA; }
+.error-message { color: #9B2C2C; background-color: #FFF5F5; border-color: #FED7D7; }
+.save-message { color: var(--primary-color); background-color: #EAF6FF; border-color: #D6E9FB; }
+
+.hotel-btn {
+    padding: 16px 25px;
+    background-color: var(--sky-blue-solid);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.25s;
+    font-size: 1em;
+    font-weight: 600;
+    box-shadow: 0 5px 15px rgba(142, 187, 255, 0.6);
+    white-space: nowrap;
+}
+.hotel-btn:hover:not(:disabled) {
+    background-color: var(--sky-blue-hover);
+    transform: translateY(-3px);
+    box-shadow: 0 8px 20px rgba(122, 168, 249, 0.7);
+}
+.hotel-btn:disabled { background-color: #B0C4DE; cursor: not-allowed; box-shadow: none; }
+
+.hotel-btn-secondary {
+    background-color: var(--background-color);
+    color: var(--sky-blue-solid);
+    border: 2px solid var(--sky-blue-solid);
+    box-shadow: none;
+}
+.hotel-btn-secondary:hover:not(:disabled) {
+    background-color: var(--sky-blue-solid);
+    color: white;
+}
+.hotel-btn-secondary.active {
+    background-color: var(--sky-blue-solid);
+    color: white;
+}
+
+.hotel-btn-xl {
+    min-width: 320px;
+    padding: 18px 30px;
+    font-size: 1.1em;
+}
+
+input[type="text"], input[type="date"], input[type="number"], select {
+    padding: 16px 16px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    font-size: 1em;
+    transition: all 0.2s ease-in-out;
+    background-color: var(--container-bg-color);
+    box-sizing: border-box;
+    width: 100%;
+}
+input:focus, select:focus {
+    border-color: var(--sky-blue-solid);
+    outline: 2px solid var(--sky-blue-solid);
+    outline-offset: 1px;
+    background-color: var(--background-color);
+}
+
+.search-mode-toggle {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 47px;
+    gap: 15px;
+}
+
+.search-city-container {
+    position: relative;
+    display: flex;
+    justify-content: center;
+}
+.city-input-group { 
+    display: flex; 
+    gap: 10px; 
+    width: 100%;
+    max-width: 700px; /* ◀ 변경됨: 560px -> 700px */
+}
+
+.city-suggestions {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    margin: 5px auto 0 auto;
+    list-style: none;
+    padding: 0;
+    border: 1px solid var(--border-color);
+    max-height: 150px;
+    overflow-y: auto;
+    background-color: white;
+    border-radius: 8px;
+    width: 100%;
+    max-width: 700px; /* ◀ 변경됨: 560px -> 700px */
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+.city-suggestions li { padding: 13px; cursor: pointer; border-bottom: 1px solid var(--border-color); }
+.city-suggestions li:last-child { border-bottom: none; }
+.city-suggestions li:hover { background-color: #EAF6FF; }
+
+.selected-city { margin-top: 31px; margin-bottom: 31px; color: var(--text-color-light); text-align: center; }
+
+.form-row {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 42px;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    width: 100%;
+    max-width: 700px; /* ◀ 변경됨: 560px -> 700px */
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.input-pair {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 150px;
+}
+
+.input-pair label {
+    font-weight: 600;
+    color: var(--text-color-dark);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+.input-pair input, .input-pair select {
+    width: 100%;
+}
+
+.search-button-container { text-align: center; margin: 47px 0; }
+
+.search-results {
+    margin-top: 31px;
+    padding: 26px;
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    background-color: var(--background-color);
+}
+
+.hotel-location-save-container {
+    margin-top: 31px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+}
+
+.hotel-location-save-container .input-group {
+    width: 100%;
+    max-width: 700px; /* ◀ 변경됨: 560px -> 700px */
+}
+
+.hotel-location-save-container .input-group label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+    color: var(--text-color-dark);
+}
+
+.hotel-list, .hotel-location-list { list-style: none; padding: 0; width: 100%;}
+.hotel-item, .hotel-location-item {
+    border: 1px solid var(--border-color);
+    padding: 20px;
+    margin-bottom: 20px;
+    border-radius: 12px;
+    text-align: center;
+}
+.hotel-item .hotel-details {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    margin-bottom: 10px;
+    color: var(--text-color-light);
+    flex-wrap: wrap;
+}
+
+.hotel-location-item {
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+.hotel-location-item:hover { background-color: #EAF6FF; }
+.hotel-location-item.selected {
+    background-color: #EAF6FF;
+    border-color: var(--sky-blue-solid);
+}
+
+.map-container {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background-color: var(--container-bg-color);
+    overflow: hidden;
+}
+.map-container img { width: 100%; height: 100%; object-fit: cover; }
+.save-button-wrapper-for-map { width: 100%; text-align: center; margin-top: 16px; }
+
+@media (max-width: 768px) {
+    .form-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 20px;
+        margin-bottom: 31px;
+    }
+    .input-pair {
+        min-width: unset;
+    }
+}

@@ -1,0 +1,18 @@
+{
+  "dependencies": {
+    "@api/nuitee-lite-api": "file:.api/apis/nuitee-lite-api",
+    "@react-google-maps/api": "^2.20.7",
+    "axios": "^1.8.4",
+    "date-fns": "^4.1.0",
+    "mysql2": "^3.14.0",
+    "react-datepicker": "^8.2.1",
+    "react-router-dom": "^7.6.0",
+    "react-scripts": "^5.0.1",
+    "zustand": "^5.0.8"
+  },
+  "devDependencies": {
+    "@types/google.maps": "^3.58.1",
+    "@types/react-datepicker": "^6.2.0",
+    "webpack-dev-server": "^5.2.2"
+  }
+}

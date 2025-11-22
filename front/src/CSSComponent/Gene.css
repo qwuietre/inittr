@@ -1,0 +1,248 @@
+/* 변수 스코프를 :root가 아닌 컴포넌트 최상위로 한정하여 오염 방지 */
+.gene-container {
+    --gene-primary: #4A55A2;
+    --gene-sky-solid: #8EBBFF;
+    --gene-sky-hover: #7AA8F9;
+    --gene-text-dark: #2D3748;
+    --gene-text-light: #718096;
+    --gene-border: #E2E8F0;
+    --gene-bg: #FFFFFF;
+    --gene-bg-secondary: #F7FAFC;
+    --gene-msg-bg: #E6F0FF;
+
+    /* 컨테이너 스타일 */
+    font-family: 'Noto Sans KR', sans-serif;
+    max-width: 900px;
+    margin: 40px auto;
+    padding: 40px 30px;
+    background-color: var(--gene-bg);
+    border-radius: 20px;
+    box-shadow: 0 15px 35px rgba(66, 133, 244, 0.1);
+    border: 1px solid var(--gene-border);
+    box-sizing: border-box; /* 레이아웃 깨짐 방지 */
+}
+
+/* --- 헤더 영역 (제목 + 상단 버튼) --- */
+/* Flexbox를 사용하여 양쪽 정렬 -> 겹침 해결 */
+.gene-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+    flex-wrap: wrap; /* 화면이 작으면 줄바꿈 허용 */
+    gap: 20px;
+}
+
+.gene-title {
+    color: var(--gene-text-dark);
+    font-size: 2.2em;
+    margin: 0;
+    font-weight: 700;
+}
+
+.gene-header-buttons {
+    display: flex;
+    gap: 10px; /* 버튼 사이 간격 */
+}
+
+/* 상단 네비게이션 버튼 공통 */
+.gene-nav-btn {
+    background-color: transparent;
+    color: var(--gene-text-light);
+    border: 1px solid var(--gene-border);
+    border-radius: 8px;
+    padding: 8px 16px;
+    cursor: pointer;
+    font-size: 0.9em;
+    font-weight: 500;
+    transition: all 0.2s ease;
+    white-space: nowrap; /* 텍스트 줄바꿈 방지 */
+}
+
+.gene-nav-btn:hover {
+    background-color: var(--gene-bg-secondary);
+    color: var(--gene-text-dark);
+    border-color: var(--gene-text-light);
+}
+
+/* --- 메세지 박스 --- */
+.gene-message-box {
+    padding: 15px;
+    margin-bottom: 30px;
+    border-radius: 8px;
+    background-color: var(--gene-msg-bg);
+    color: var(--gene-primary);
+    font-weight: 600;
+    font-size: 1em;
+    border: 1px solid var(--gene-sky-solid);
+    text-align: center;
+}
+
+/* --- 메인 액션 버튼 그룹 --- */
+.gene-action-group {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin-bottom: 40px;
+}
+
+.gene-btn {
+    padding: 12px 28px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 1em;
+    font-weight: 600;
+    transition: transform 0.2s, box-shadow 0.2s;
+    min-width: 140px;
+    border: none;
+}
+
+.gene-btn:disabled {
+    background-color: #B0C4DE;
+    cursor: not-allowed;
+    transform: none !important;
+}
+
+.gene-btn-primary {
+    background-color: var(--gene-sky-solid);
+    color: white;
+}
+
+.gene-btn-primary:hover:not(:disabled) {
+    background-color: var(--gene-sky-hover);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.gene-btn-secondary {
+    background-color: var(--gene-bg);
+    color: var(--gene-sky-solid);
+    border: 2px solid var(--gene-sky-solid);
+}
+
+.gene-btn-secondary:hover:not(:disabled) {
+    background-color: var(--gene-sky-solid);
+    color: white;
+}
+
+/* --- 로딩 스피너 --- */
+.gene-loading-spinner {
+    border: 4px solid var(--gene-bg-secondary);
+    border-top: 4px solid var(--gene-sky-solid);
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    animation: gene-spin 1s linear infinite;
+    margin: 20px auto;
+}
+
+@keyframes gene-spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* --- 일정 리스트 영역 --- */
+.gene-schedule-list {
+    text-align: left;
+    border-top: 1px solid var(--gene-border);
+    padding-top: 30px;
+}
+
+.gene-subtitle {
+    color: var(--gene-text-dark);
+    margin-bottom: 20px;
+    font-size: 1.5em;
+}
+
+.gene-day-card {
+    background-color: var(--gene-bg-secondary);
+    padding: 20px;
+    border: 1px solid var(--gene-border);
+    border-radius: 12px;
+    margin-bottom: 20px;
+}
+
+.gene-day-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    border-bottom: 1px solid #E2E8F0;
+    padding-bottom: 10px;
+}
+
+.gene-day-title {
+    margin: 0;
+    color: var(--gene-primary);
+    font-size: 1.2em;
+}
+
+.gene-score {
+    font-weight: 500;
+    color: var(--gene-text-light);
+    font-size: 0.9em;
+}
+
+/* 노드(장소) 리스트 */
+.gene-path-nodes {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.gene-node-item {
+    background-color: var(--gene-bg);
+    border: 1px solid var(--gene-border);
+    border-left: 4px solid var(--gene-sky-solid);
+    border-radius: 6px;
+    padding: 12px 15px;
+    transition: background-color 0.2s;
+}
+
+.gene-node-item:hover {
+    background-color: #FDFDFF;
+}
+
+.gene-node-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 6px;
+}
+
+.gene-node-name {
+    color: var(--gene-text-dark);
+    font-size: 1.05em;
+}
+
+.gene-node-type {
+    color: var(--gene-text-light);
+    font-size: 0.85em;
+}
+
+.gene-node-times {
+    display: flex;
+    gap: 15px;
+    font-size: 0.85em;
+    color: #4A5568;
+}
+
+.gene-empty-msg {
+    color: var(--gene-text-light);
+    font-style: italic;
+    text-align: center;
+    padding: 20px;
+}
+
+/* 모바일 대응 (반응형) */
+@media (max-width: 600px) {
+    .gene-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    
+    .gene-header-buttons {
+        width: 100%;
+        justify-content: flex-end;
+    }
+}

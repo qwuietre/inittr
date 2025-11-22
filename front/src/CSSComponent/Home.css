@@ -1,0 +1,94 @@
+:root {
+    --sky-blue-start: #A1C4FD;
+    --sky-blue-end: #C2E9FB;
+    --sky-blue-hover: #89B3F8;
+    --text-color-dark: #34495E;
+    --text-color-light: #7F8C8D;
+    --background-color: #FFFFFF;
+    --container-bg-color: #F8F9FA;
+    --border-color: #EAECEE;
+}
+
+.home-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    background: linear-gradient(to top, #EAF6FF, #FFFFFF);
+    font-family: 'Noto Sans KR', sans-serif;
+    color: var(--text-color-dark);
+}
+
+.home-box {
+    background-color: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(10px);
+    padding: 50px;
+    border-radius: 20px;
+    box-shadow: 0 15px 35px rgba(66, 133, 244, 0.1);
+    text-align: center;
+    width: 90%;
+    max-width: 500px;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+.home-box h1 {
+    color: var(--text-color-dark);
+    margin-bottom: 40px;
+    font-size: 2.6em;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.home-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.home-btn {
+    padding: 15px 30px;
+    border-style: solid;
+    border-radius: 10px;
+    font-size: 1.1em;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+    width: 100%;
+    background-color: transparent;
+    box-shadow: none;
+}
+
+
+.home-box {
+    border-width: 3px;
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+    background-color: #fff;
+}
+
+.home-btn-primary:hover {
+    background-color: var(--primary-color);
+    color: #fff;
+    transform: translateY(-2px);
+    box-shadow: 0 7px 14px rgba(74, 85, 162, 0.2);
+}
+
+
+.home-btn-secondary {
+    border-width: 2px;
+    border-color: var(--border-color);
+    color: var(--text-color-light);
+    background-color: #fff;
+}
+
+.home-btn-secondary:hover {
+    background-color: var(--text-color-light);
+    border-color: var(--text-color-light);
+    color: #fff;
+}
+
+.home-btn:active {
+    transform: translateY(0);
+    box-shadow: none;
+}

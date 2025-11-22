@@ -1,0 +1,104 @@
+:root {
+    --primary-color: #4A55A2;
+    --sky-blue-solid: #8EBBFF;
+    --sky-blue-hover: #7AA8F9;
+    --danger-color: #EE5D5D;
+    --success-color: #5DC484;
+    --text-color-dark: #2D3748;
+    --border-color: #E2E8F0;
+    --background-color: #FFFFFF;
+    --container-bg-color: #F7FAFC;
+}
+
+.signup-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    background: linear-gradient(to top, #EAF6FF, #FFFFFF);
+    font-family: 'Noto Sans KR', sans-serif;
+}
+
+.signup-box {
+    background-color: var(--background-color);
+    padding: 40px;
+    border-radius: 16px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+    border: 1px solid var(--border-color);
+    text-align: center;
+    width: 100%;
+    max-width: 500px; /* 좌우폭 수정 */
+    box-sizing: border-box;
+}
+
+.signup-box h2 {
+    color: var(--primary-color);
+    margin-bottom: 30px;
+    font-size: 2em;
+    font-weight: 700;
+}
+
+.signup-box form {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.signup-box input[type="text"],
+.signup-box input[type="password"] {
+    width: 100%;
+    padding: 14px 16px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    font-size: 1em;
+    outline: none;
+    transition: all 0.2s ease-in-out;
+    background-color: var(--container-bg-color);
+    box-sizing: border-box;
+}
+
+.signup-box input[type="text"]:focus,
+.signup-box input[type="password"]:focus {
+    border-color: var(--sky-blue-solid);
+    outline: 2px solid var(--sky-blue-solid);
+    outline-offset: 1px;
+    background-color: var(--background-color);
+}
+
+.signup-btn {
+    width: 100%;
+    padding: 14px 20px;
+    background-color: var(--sky-blue-solid);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 1.1em;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s;
+    box-shadow: 0 5px 15px rgba(142, 187, 255, 0.5);
+}
+
+.signup-btn:hover {
+    background-color: var(--sky-blue-hover);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(122, 168, 249, 0.6);
+}
+
+.signup-message {
+    margin-top: 20px;
+    font-weight: bold;
+    padding: 10px;
+    border-radius: 6px;
+}
+
+.signup-message.success {
+    color: var(--success-color);
+    background-color: #E6FFFA;
+}
+
+.signup-message.error {
+    color: var(--danger-color);
+    background-color: #FFF5F5;
+}

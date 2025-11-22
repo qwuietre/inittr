@@ -1,0 +1,200 @@
+:root {
+    --primary-color: #4A55A2;
+    --sky-blue-solid: #8EBBFF;
+    --sky-blue-hover: #7AA8F9;
+    --sky-blue-border: #7FA5E6;
+    --text-color-dark: #2D3748;
+    --text-color-light: #718096;
+    --border-color: #E2E8F0;
+    --background-color: #FFFFFF;
+    --container-bg-color: #F7FAFC;
+}
+
+.Basic-container {
+    max-width: 800px;
+    margin: 40px auto;
+    padding: 30px;
+    background-color: var(--container-bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: 'Noto Sans KR', sans-serif;
+    color: var(--text-color-dark);
+    position: relative;
+}
+
+.Basic-back-button {
+    position: absolute;
+    top: 25px;
+    right: 25px;
+    background-color: transparent;
+    color: #718096;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    padding: 8px 12px;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+    font-size: 0.9em;
+    font-weight: 500;
+}
+
+.Basic-back-button:hover {
+    background-color: #F7FAFC;
+    color: #2D3748;
+}
+
+.main-content-max-width {
+    max-width: 680px;
+    width: 100%;
+}
+
+.date-pickers-wrapper {
+    display: flex;
+    gap: 25px;
+    margin-bottom: 30px;
+    justify-content: space-between;
+    width: 100%;
+}
+
+.date-picker-container {
+    background-color: var(--background-color);
+    padding: 25px;
+    border-radius: 12px;
+    flex: 1;
+    text-align: center;
+    border: 1px solid var(--border-color);
+}
+
+.date-picker-container .title {
+    font-size: 1.3em;
+    color: var(--text-color-dark);
+    margin-bottom: 20px;
+    font-weight: 600;
+}
+
+.react-datepicker-wrapper input {
+    width: 100%;
+    padding: 12px 15px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    font-size: 1.05em;
+    outline: none;
+    transition: all 0.2s ease-in-out;
+    text-align: center;
+    box-sizing: border-box;
+    color: var(--text-color-dark);
+    background-color: var(--container-bg-color);
+}
+
+.react-datepicker-wrapper input:focus {
+    border-color: var(--sky-blue-solid);
+    outline: 2px solid var(--sky-blue-solid);
+    outline-offset: 1px;
+    background-color: var(--background-color);
+}
+
+.schedule-container {
+    background-color: var(--background-color);
+    padding: 30px;
+    border-radius: 12px;
+    margin-bottom: 30px;
+    border: 1px solid var(--border-color);
+}
+
+.schedule-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.schedule-item:last-of-type {
+    border-bottom: none;
+}
+
+.schedule-item .date-label {
+    font-weight: 600;
+    color: var(--text-color-dark);
+    font-size: 1.05em;
+}
+
+.schedule-item .time-inputs {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+}
+
+.schedule-item .time-inputs label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.98em;
+    color: var(--text-color-light);
+}
+
+.schedule-item .time-inputs input {
+    padding: 9px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    font-size: 0.98em;
+    outline: none;
+    transition: border-color 0.2s ease;
+    text-align: center;
+    background-color: var(--container-bg-color);
+}
+
+.schedule-item .time-inputs input:focus {
+    border-color: var(--sky-blue-solid);
+}
+
+.schedule-bottom-hint {
+    margin-top: 20px;
+    padding-top: 20px;
+    font-size: 0.9em;
+    color: var(--text-color-light);
+    text-align: center;
+    line-height: 1.5;
+    border-top: 1px solid var(--border-color);
+}
+
+.btn {
+    padding: 12px 25px;
+    background-color: var(--sky-blue-solid);
+    color: white;
+    border: 1px solid var(--sky-blue-border);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background-color 0.2s ease-in-out;
+    font-size: 1.05em;
+    font-weight: 600;
+    max-width: 300px;
+    width: 100%;
+    margin-top: 10px;
+}
+
+.btn:hover {
+    background-color: var(--sky-blue-hover);
+}
+
+@media (max-width: 768px) {
+    .Basic-container {
+        margin: 20px 15px;
+        padding: 20px;
+    }
+    .date-pickers-wrapper {
+        flex-direction: column;
+        gap: 20px;
+    }
+    .schedule-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+    .schedule-item .time-inputs {
+        width: 100%;
+        justify-content: space-between;
+    }
+}

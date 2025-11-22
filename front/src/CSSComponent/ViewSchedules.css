@@ -1,0 +1,180 @@
+:root {
+    --primary-color: #4A55A2;
+    --sky-blue-solid: #8EBBFF;
+    --sky-blue-hover: #7AA8F9;
+    --text-color-dark: #2D3748;
+    --text-color-light: #718096;
+    --border-color: #E2E8F0;
+    --background-color: #FFFFFF;
+    --container-bg-color: #F7FAFC;
+}
+
+.view-schedules-container {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 100vh;
+    background: linear-gradient(to top, #EAF6FF, #FFFFFF);
+    font-family: 'Noto Sans KR', sans-serif;
+    padding: 40px 20px;
+    box-sizing: border-box;
+}
+
+.view-schedules-box {
+    background-color: var(--background-color);
+    padding: 30px 40px;
+    border-radius: 16px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+    border: 1px solid var(--border-color);
+    width: 100%;
+    max-width: 1000px;
+    text-align: left;
+    position: relative;
+}
+
+.view-schedules-back-button {
+    position: absolute;
+    top: 35px;
+    right: 40px;
+    background-color: transparent;
+    color: var(--text-color-light);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 8px 12px;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+    font-size: 0.9em;
+    font-weight: 500;
+}
+.view-schedules-back-button:hover {
+    background-color: var(--container-bg-color);
+    color: var(--text-color-dark);
+}
+
+.view-schedules-box h1 {
+    color: var(--text-color-dark);
+    margin-bottom: 25px;
+    font-size: 2em;
+    font-weight: 700;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 15px;
+}
+
+.view-schedules-box h3 {
+    color: var(--text-color-dark);
+    font-size: 1.2em;
+    margin-bottom: 15px;
+}
+
+.view-schedules-layout {
+    display: flex;
+    gap: 40px;
+}
+
+.view-schedules-trip-list {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.view-schedules-daily-section {
+    flex: 2;
+    border-left: 1px solid var(--border-color);
+    padding-left: 40px;
+}
+
+.view-schedules-day-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 30px;
+}
+
+.view-schedules-btn {
+    width: 100%;
+    padding: 12px 15px;
+    font-size: 1em;
+    border: 2px solid var(--border-color);
+    border-radius: 8px;
+    background-color: var(--background-color);
+    color: var(--text-color-dark);
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.2s ease-in-out;
+    font-weight: 500;
+}
+.view-schedules-btn.secondary {
+    width: auto; /* 일차 버튼은 자동 너비 */
+    text-align: center;
+}
+.view-schedules-btn:hover {
+    background-color: var(--container-bg-color);
+    border-color: var(--sky-blue-solid);
+}
+.view-schedules-btn.active {
+    background-color: var(--sky-blue-solid);
+    color: white;
+    border-color: var(--sky-blue-solid);
+    font-weight: 600;
+}
+
+.view-schedules-detail {
+    text-align: left;
+    margin-top: 20px;
+    padding: 25px;
+    background-color: var(--container-bg-color);
+    border-radius: 12px;
+}
+.view-schedules-detail h2 {
+    margin-top: 0;
+    margin-bottom: 20px;
+    color: var(--primary-color);
+}
+.view-schedules-node-list {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+.view-schedules-node {
+    padding-bottom: 15px;
+    border-bottom: 1px dashed var(--border-color);
+}
+.view-schedules-node:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+.view-schedules-node-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 5px;
+}
+.view-schedules-node-header strong {
+    font-size: 1.1em;
+}
+.view-schedules-node-header span {
+    color: var(--text-color-light);
+}
+.view-schedules-node-body {
+    font-size: 0.9em;
+    color: var(--text-color-light);
+    display: flex;
+    gap: 15px;
+}
+
+.view-schedules-loading,
+.view-schedules-error-message,
+.view-schedules-placeholder {
+    font-size: 1.2em;
+    color: var(--text-color-light);
+    margin-top: 40px;
+    text-align: center;
+    width: 100%;
+}
+
+hr {
+    border: 0;
+    height: 1px;
+    background: var(--border-color);
+    margin: 30px 0;
+}
