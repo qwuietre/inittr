@@ -2,11 +2,10 @@ import os
 from dotenv import load_dotenv
 import httpx
 import redis.asyncio as redis
-from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, status, Query, Request, Response
 from pydantic import BaseModel
 from typing import Optional, List, Dict
 from datetime import date, timedelta
-from back.Pycomponent.LogSign import get_current_user_id
 import uuid
 import iamport
 import time
@@ -51,6 +50,7 @@ amadeus_token_cache = {
 
 token_lock = asyncio.Lock()
 
+# 아마데우스 인증 토큰 발급
 async def get_auth_token():
     async with token_lock:
         if amadeus_token_cache["access_token"] and amadeus_token_cache["expires_at"] > time.time() + 60:
@@ -65,10 +65,10 @@ async def get_auth_token():
         try:
             response = await client.post(TOKEN_URL, data=payload, timeout=10.0)
             response.raise_for_status()
-        except httpx.HTTPStatusError as e:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Amadeus 인증 실패")
+        except httpx.HTTPStatusError:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="인증 실패")
         except httpx.RequestError:
-            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Amadeus 인증 서비스에 연결할 수 없습니다.")
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="인증 서비스 연결 불가")
 
     auth_response = response.json()
     access_token = auth_response.get("access_token")
@@ -154,6 +154,7 @@ class PaymentVerificationRequest(BaseModel):
     merchant_uid: str
     guests: List[GuestInfo]
 
+# 도시 검색
 @router.get("/cities")
 async def get_cities(keyword: str):
     token = await get_auth_token()
@@ -165,9 +166,9 @@ async def get_cities(keyword: str):
             response = await client.get(CITY_SEARCH_URL, headers=headers, params=params, timeout=10.0)
             response.raise_for_status()
         except httpx.HTTPStatusError as e:
-            raise HTTPException(status_code=e.response.status_code, detail=f"도시 검색 실패: {e.response.text}")
-        except httpx.RequestError as e:
-            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=f"도시 검색 서비스에 연결할 수 없습니다.")
+            raise HTTPException(status_code=e.response.status_code, detail=f"도시 검색 실패 {e.response.text}")
+        except httpx.RequestError:
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="검색 서비스 연결 불가")
 
     data = response.json()
     filtered_cities = [
@@ -177,11 +178,12 @@ async def get_cities(keyword: str):
     ]
     return {"cities": filtered_cities}
 
+# 호텔 오퍼 조회
 @router.get("/hotel-offers")
 async def get_hotel_offers(
     city_code: str = Query(..., description="IATA 도시 코드"),
-    check_in_date: date = Query(..., description="체크인 날짜 (YYYY-MM-DD)"),
-    check_out_date: date = Query(..., description="체크아웃 날짜 (YYYY-MM-DD)"),
+    check_in_date: date = Query(..., description="체크인 날짜 YYYY-MM-DD"),
+    check_out_date: date = Query(..., description="체크아웃 날짜 YYYY-MM-DD"),
     adults: int = Query(1, description="성인 수"),
     rooms: int = Query(1, description="객실 수"),
     price_range: Optional[str] = Query(None, alias="priceRange", description="가격 범위"),
@@ -293,6 +295,7 @@ async def get_hotel_offers(
 
     return {"data": all_processed_offers}
 
+# 호텔 예약 및 DB 저장
 @router.post("/book-hotel", response_model=schemas.HotelBookingResponse, summary="호텔 예약 및 DB 저장")
 async def book_hotel(
     booking_request: schemas.HotelBookingRequest,
@@ -307,7 +310,7 @@ async def book_hotel(
     if not hotel_info_from_redis:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="예약하려는 호텔 정보(오퍼)를 찾을 수 없거나 만료되었습니다. 다시 검색해주세요."
+            detail="호텔 정보 없음 또는 만료됨"
         )
 
     token = await get_auth_token()
@@ -334,12 +337,12 @@ async def book_hotel(
             response.raise_for_status()
             booking_confirmation = response.json()
         except httpx.HTTPStatusError as e:
-            error_detail = f"호텔 예약 실패: {e.response.text}"
+            error_detail = f"예약 실패 {e.response.text}"
             if e.response.status_code == 400:
-                error_detail += " (오퍼가 만료되었거나 결제 정보, 손님 정보가 잘못되었을 수 있습니다.)"
+                error_detail += " 오퍼 만료 또는 정보 오류"
             raise HTTPException(status_code=e.response.status_code, detail=error_detail)
         except httpx.RequestError:
-            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Amadeus 예약 서비스 연결 불가")
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="예약 서비스 연결 불가")
 
     try:
         db_booking = crud.create_hotel_booking(
@@ -349,12 +352,13 @@ async def book_hotel(
             hotel_info=hotel_info_from_redis
         )
     except Exception as e:
-        print(f"CRITICAL: DB 저장 실패! Amadeus 예약 ID: {booking_confirmation.get('data', [{}])[0].get('id')}. 오류: {e}")
+        print(f"DB 저장 실패 {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="예약은 성공했으나 예약 내역을 저장하는 중 오류가 발생했습니다. 관리자에게 문의하세요."
+            detail="예약 저장 실패 관리자 문의"
         )
 
+# 호텔 정보 임시 저장
 @router.post("/save-hotel")
 async def save_hotel(
     data: HotelData,
@@ -386,7 +390,7 @@ async def save_hotel(
 
             if new_check_in < old_check_out and new_check_out > old_check_in:
                 await redis_conn.delete(key)
-                print(f"알림: 중복된 기간의 이전 숙소({key})를 삭제했습니다.")
+                print(f"중복 기간 숙소 삭제 {key}")
 
     hotel_offer_key = f"user:{user_id}:hotel_offer:{data.hotelId}:{data.offerId}"
 
@@ -412,6 +416,7 @@ async def save_hotel(
         "redis_key": hotel_offer_key
     }
 
+# 저장된 호텔 정보 조회
 @router.get("/get-saved-hotel/{hotel_id}/{offer_id}")
 async def get_saved_hotel(
     hotel_id: str,
@@ -438,9 +443,10 @@ async def get_saved_hotel(
     else:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"사용자 '{user_id}'를 위한 저장된 호텔 오퍼를 찾을 수 없습니다. (키: {hotel_offer_key})"
+            detail=f"저장된 호텔 오퍼 없음 {hotel_offer_key}"
         )
 
+# 사용자 저장 오퍼 목록 조회
 @router.get("/get-user-hotel-offers-redis")
 async def get_user_hotel_offers_redis(
     user_id: str = Depends(get_current_user_id),
@@ -471,17 +477,18 @@ async def get_user_hotel_offers_redis(
 
     return {"offers": all_user_offers}
 
+# 호텔 위치 검색
 @router.get("/search-hotel-location", response_model=List[PlaceSearchResult])
 async def search_hotel_location(
-    hotel_name: Optional[str] = Query(None, description="위치를 검색할 호텔 이름"),
-    city_name: Optional[str] = Query(None, description="호텔이 위치한 도시 이름"),
-    check_in_date: Optional[date] = Query(None, description="체크인 날짜 (YYYY-MM-DD)", example="2025-08-01"),
-    check_out_date: Optional[date] = Query(None, description="체크아웃 날짜 (YYYY-MM-DD)", example="2025-08-03"),
-    place_id: Optional[str] = Query(None, description="Google Places Place ID (제공될 경우 hotel_name/city_name보다 우선)"),
+    hotel_name: Optional[str] = Query(None, description="검색할 호텔명"),
+    city_name: Optional[str] = Query(None, description="도시명"),
+    check_in_date: Optional[date] = Query(None, description="체크인 YYYY-MM-DD", example="2025-08-01"),
+    check_out_date: Optional[date] = Query(None, description="체크아웃 YYYY-MM-DD", example="2025-08-03"),
+    place_id: Optional[str] = Query(None, description="Place ID 우선 사용"),
     user_id: str = Depends(get_current_user_id)
 ):
     if not Maps_API_KEY:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Google Maps API key not configured.")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Google Maps API 키 설정 필요")
 
     async with httpx.AsyncClient() as client:
         if place_id:
@@ -505,12 +512,12 @@ async def search_hotel_location(
                         longitude=location.get("lng")
                     )]
                 else:
-                    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"제공된 Place ID '{place_id}'에 대한 세부 정보를 찾을 수 없습니다.")
+                    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Place ID 정보 없음 {place_id}")
 
             except httpx.HTTPStatusError as e:
-                raise HTTPException(status_code=e.response.status_code, detail=f"Google Places Details API 오류: {e.response.text}")
+                raise HTTPException(status_code=e.response.status_code, detail=f"API 오류 {e.response.text}")
             except httpx.RequestError as e:
-                raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=f"Google Places 서비스에 연결할 수 없습니다: {e}")
+                raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=f"서비스 연결 불가 {e}")
 
         elif hotel_name and city_name:
             places_params = {
@@ -523,9 +530,9 @@ async def search_hotel_location(
                 places_response.raise_for_status()
                 places_data = places_response.json()
             except httpx.HTTPStatusError as e:
-                raise HTTPException(status_code=e.response.status_code, detail=f"Google Places API 오류: {e.response.text}")
+                raise HTTPException(status_code=e.response.status_code, detail=f"API 오류 {e.response.text}")
             except httpx.RequestError as e:
-                raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=f"Google Places 서비스에 연결할 수 없습니다: {e}")
+                raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=f"서비스 연결 불가 {e}")
 
             if places_data.get("results"):
                 results = []
@@ -541,10 +548,11 @@ async def search_hotel_location(
                         ))
                 return results
             else:
-                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"'{hotel_name}, {city_name}'에 대한 위치 정보를 찾을 수 없습니다. 더 구체적인 이름과 도시를 사용해보세요.")
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="위치 정보 없음 구체적 검색 필요")
         else:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="호텔 이름과 도시 또는 Place ID 중 하나는 제공되어야 합니다.")
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="호텔명과 도시 또는 Place ID 필수")
 
+# 결제 준비 및 주문번호 생성
 @router.post("/bookings/prepare", response_model=BookingPreparationResponse, summary="결제 준비 및 주문번호 생성")
 async def prepare_payment(
     prep_request: BookingPreparationRequest,
@@ -558,7 +566,7 @@ async def prepare_payment(
     if not hotel_info:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="결제하려는 호텔 정보가 만료되었거나 유효하지 않습니다."
+            detail="호텔 정보 만료 또는 무효"
         )
 
     amount_to_be_paid = float(hotel_info.get("price", 0))
@@ -566,7 +574,7 @@ async def prepare_payment(
     if amount_to_be_paid <= 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="결제 금액이 유효하지 않습니다."
+            detail="결제 금액 오류"
         )
 
     merchant_uid = f"order_{uuid.uuid4()}"
@@ -582,7 +590,7 @@ async def prepare_payment(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"주문 생성 중 오류 발생: {e}"
+            detail=f"주문 생성 오류 {e}"
         )
     
     return BookingPreparationResponse(
@@ -592,13 +600,14 @@ async def prepare_payment(
         currency=currency_to_be_paid
     )
 
+# 아마데우스 예약 API 호출 내부 함수
 async def _call_amadeus_booking_api(offer_id: str, guests: List[GuestInfo]) -> Dict:
     token = await get_auth_token()
     headers = {"Authorization": f"Bearer {token}", "Idempotency-Key": str(uuid.uuid4()), "Content-Type": "application/json"}
     guests_payload = [guest.model_dump() for guest in guests]
     
     if not all([card_vendor, card_number, card_expiry]):
-        raise HTTPException(status_code=500, detail="서버에 회사 카드 정보가 설정되지 않았습니다.")
+        raise HTTPException(status_code=500, detail="법인 카드 정보 미설정")
     
     payment_payload = {"method": "creditCard", "card": {"vendorCode": card_vendor, "cardNumber": card_number, "expiryDate": card_expiry}}
     booking_payload = {"data": {"offerId": offer_id, "guests": guests_payload, "payments": [payment_payload]}}
@@ -609,11 +618,12 @@ async def _call_amadeus_booking_api(offer_id: str, guests: List[GuestInfo]) -> D
             response.raise_for_status()
             return response.json()
         except httpx.HTTPStatusError as e:
-            raise HTTPException(status_code=e.response.status_code, detail=f"아마데우스 예약 실패: {e.response.text}")
+            raise HTTPException(status_code=e.response.status_code, detail=f"예약 실패 {e.response.text}")
         except httpx.RequestError:
-            raise HTTPException(status_code=503, detail="아마데우스 예약 서비스 연결 불가")
+            raise HTTPException(status_code=503, detail="예약 서비스 연결 불가")
 
-@router.post("/bookings/complete", summary="결제 검증 및 호텔 예약 자동 실행")
+# 결제 검증 및 예약 확정
+@router.post("/bookings/complete", summary="결제 검증 및 예약 확정")
 async def verify_payment_and_complete_booking(
     request_data: PaymentVerificationRequest,
     request: Request,
@@ -624,7 +634,7 @@ async def verify_payment_and_complete_booking(
 
     booking_from_db = crud.get_booking_by_merchant_uid(db, merchant_uid=request_data.merchant_uid)
     if not booking_from_db:
-        raise HTTPException(status_code=404, detail="존재하지 않는 주문입니다.")
+        raise HTTPException(status_code=404, detail="주문 정보 없음")
 
     try:
         payment_data = await request.app.state.loop.run_in_executor(
@@ -633,16 +643,16 @@ async def verify_payment_and_complete_booking(
         
         if payment_data['amount'] != booking_from_db.total_price:
             await request.app.state.loop.run_in_executor(
-                None, lambda: iamport_client.cancel(imp_uid=request_data.imp_uid, reason="결제 금액 위변조 시도")
+                None, lambda: iamport_client.cancel(imp_uid=request_data.imp_uid, reason="금액 불일치")
             )
             crud.update_booking_status(db, request_data.merchant_uid, "CANCELLED_INVALID_AMOUNT")
-            raise HTTPException(status_code=400, detail="결제 금액이 일치하지 않아 자동 취소되었습니다.")
+            raise HTTPException(status_code=400, detail="금액 불일치 자동 취소")
 
         crud.update_booking_status(db, request_data.merchant_uid, "PAID_SUCCESS", imp_uid=request_data.imp_uid)
 
     except (iamport.ResponseError, Exception) as e:
         crud.update_booking_status(db, request_data.merchant_uid, "PAYMENT_VERIFY_FAILED")
-        raise HTTPException(status_code=400, detail=f"아임포트 결제 검증 실패: {getattr(e, 'message', str(e))}")
+        raise HTTPException(status_code=400, detail=f"결제 검증 실패 {getattr(e, 'message', str(e))}")
 
     try:
         amadeus_confirmation = await _call_amadeus_booking_api(
@@ -651,7 +661,7 @@ async def verify_payment_and_complete_booking(
         )
         amadeus_booking_id = amadeus_confirmation.get('data', [{}])[0].get('id')
         if not amadeus_booking_id:
-            raise ValueError("Amadeus 응답에서 예약 ID를 찾을 수 없습니다.")
+            raise ValueError("예약 ID 누락")
 
         completed_booking = crud.update_booking_as_confirmed(
             db=db,
@@ -661,19 +671,20 @@ async def verify_payment_and_complete_booking(
         return {"status": "success", "booking_id": completed_booking.booking_id}
 
     except (HTTPException, ValueError) as amadeus_error:
-        print(f"CRITICAL: Amadeus 예약 실패. 아임포트 결제 취소를 시도합니다. imp_uid: {request_data.imp_uid}")
+        print(f"예약 실패 결제 취소 시도 imp_uid {request_data.imp_uid}")
         try:
             await request.app.state.loop.run_in_executor(
-                None, lambda: iamport_client.cancel(imp_uid=request_data.imp_uid, reason="호텔 최종 예약 실패")
+                None, lambda: iamport_client.cancel(imp_uid=request_data.imp_uid, reason="예약 실패")
             )
             crud.update_booking_status(db, request_data.merchant_uid, "CANCELLED_BOOKING_FAILED")
-            detail_message = f"호텔 최종 예약에 실패하여 결제가 자동으로 취소되었습니다. 사유: {getattr(amadeus_error, 'detail', str(amadeus_error))}"
+            detail_message = f"예약 실패 결제 자동 취소 사유 {getattr(amadeus_error, 'detail', str(amadeus_error))}"
         except iamport.ResponseError as refund_error:
             crud.update_booking_status(db, request_data.merchant_uid, "REFUND_REQUIRED_MANUAL_ACTION")
-            detail_message = f"호텔 예약 실패 후 자동 환불에도 실패했습니다. 관리자에게 문의하세요. 사유: {refund_error.message}"
+            detail_message = f"예약 실패 후 환불 실패 관리자 문의 사유 {refund_error.message}"
         
         raise HTTPException(status_code=400, detail=detail_message)
 
+# 호텔 위치 저장
 @router.post("/save-hotel-location")
 async def save_hotel_location_post(
     data: HotelLocationSaveRequest,
@@ -704,7 +715,7 @@ async def save_hotel_location_post(
             if new_check_in < old_check_out and new_check_out > old_check_in:
 
                 await redis_conn.delete(key)
-                print(f"알림: 중복된 기간의 이전 호텔({key})을 삭제했습니다.")
+                print(f"중복 기간 호텔 삭제됨 {key}")
 
     unique_id = str(uuid.uuid4())
     
@@ -738,6 +749,7 @@ async def save_hotel_location_post(
         "longitude": data.longitude
     }
 
+# 세션 데이터 삭제 (경로 제외)
 @router.post("/clear-session")
 async def clear_session_data(
     user_id: str = Depends(get_current_user_id),
@@ -756,6 +768,6 @@ async def clear_session_data(
     
     if keys_to_delete:
         await r.delete(*keys_to_delete)
-        return {"message": f"{len(keys_to_delete)}개의 세션 데이터가 삭제되었습니다."}
+        return Response(status_code=status.HTTP_200_OK)
     
-    return {"message": "삭제할 세션 데이터가 없습니다."}
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

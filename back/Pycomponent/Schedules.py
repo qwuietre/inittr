@@ -1,8 +1,7 @@
 from dotenv import load_dotenv
 import redis.asyncio as redis
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Response
 from pydantic import BaseModel, Field
-from datetime import timedelta
 from typing import List
 import json
 import uuid
@@ -19,7 +18,7 @@ class ScheduleItem(BaseModel):
     startDateTime: str
     endDateTime: str
 
-
+# 일정 추가 또는 갱신
 @router.post("/schedule", status_code=status.HTTP_201_CREATED)
 async def add_or_update_schedule(
     item: ScheduleItem,
@@ -31,8 +30,9 @@ async def add_or_update_schedule(
 
     await r.hset(redis_key, item.id, json.dumps(item_data))
 
-    return {"message": f"일정(ID: {item.id})이 저장/업데이트되었습니다.", "schedule_id": item.id}
+    return {"message": "저장 완료", "schedule_id": item.id}
 
+# 전체 일정 조회
 @router.get("/schedules", response_model=List[ScheduleItem])
 async def get_all_schedules(
     user_id: str = Depends(get_current_user_id),
@@ -54,6 +54,7 @@ async def get_all_schedules(
         
     return schedules
 
+# 특정 일정 삭제
 @router.delete("/schedule/{schedule_id}", status_code=status.HTTP_200_OK)
 async def delete_schedule(
     schedule_id: str,
@@ -67,17 +68,17 @@ async def delete_schedule(
     if result == 0:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"일정(ID: {schedule_id})을 찾을 수 없습니다."
+            detail=f"일정 ID {schedule_id} 없음"
         )
         
-    return {"message": f"일정(ID: {schedule_id})이 삭제되었습니다."}
+    return Response(status_code=status.HTTP_200_OK)
 
+# 세션 데이터 초기화 (생성 경로 제외)
 @router.post("/clear-session")
 async def clear_session_data(
     user_id: str = Depends(get_current_user_id),
     r: redis.Redis = Depends(get_redis_from_pool)
 ):
-
     user_pattern = f"user:{user_id}:*"
     exclude_prefix = f"user:{user_id}:generated_path:"
     
@@ -90,6 +91,5 @@ async def clear_session_data(
     
     if keys_to_delete:
         await r.delete(*keys_to_delete)
-        return {"message": f"{len(keys_to_delete)}개의 세션 데이터가 삭제되었습니다."}
     
-    return {"message": "삭제할 세션 데이터가 없습니다."}
+    return Response(status_code=status.HTTP_200_OK)

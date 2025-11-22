@@ -1,8 +1,9 @@
 from sqlalchemy.orm import Session
 from . import models
 from datetime import date
-import uuid
 
+
+# 예약 대기 상태 생성
 def create_pending_booking(db: Session, user_id: str, merchant_uid: str, hotel_info: dict, amount: float):
 
     db_booking = models.HotelBooking(
@@ -22,9 +23,11 @@ def create_pending_booking(db: Session, user_id: str, merchant_uid: str, hotel_i
     db.refresh(db_booking)
     return db_booking
 
+# 주문 번호로 예약 조회
 def get_booking_by_merchant_uid(db: Session, merchant_uid: str):
     return db.query(models.HotelBooking).filter(models.HotelBooking.booking_id == merchant_uid).first()
 
+# 예약 완료 상태 변경
 def update_booking_as_completed(db: Session, merchant_uid: str, imp_uid: str):
 
     db_booking = get_booking_by_merchant_uid(db, merchant_uid)

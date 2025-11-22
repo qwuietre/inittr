@@ -3,7 +3,7 @@ from dotenv import load_dotenv
 import httpx
 import redis.asyncio as redis
 import pandas as pd
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, status, Query, Response
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 from datetime import datetime, timedelta
@@ -20,27 +20,27 @@ FLIGHT_API_URL = "https://api.amadeus.com/v2/shopping/flight-offers"
 AIRPORT_API_URL = "https://api.amadeus.com/v1/reference-data/locations"
 
 if any(v is None for v in [CLIENT_ID, CLIENT_SECRET]):
-    raise ValueError("API 관련 서버 파일(.env 파일)에 문제가 발생했습니다.")
+    raise ValueError("API 설정 파일 오류")
 
 class DateTimeRange(BaseModel):
-    date: str = Field(..., example="2025-07-25", description="기준 날짜 (YYYY-MM-DD)")
-    time: Optional[str] = Field(None, example="10:30", description="기준 시간 (HH:MM)")
-    timeWindow: Optional[str] = Field(None, pattern=r"^([1-9]|10|11|12)H$", example="2H", description="시간 범위 확장 (1H-12H)")
+    date: str = Field(..., example="2025-07-25", description="기준 날짜 YYYY-MM-DD")
+    time: Optional[str] = Field(None, example="10:30", description="기준 시간 HH:MM")
+    timeWindow: Optional[str] = Field(None, pattern=r"^([1-9]|10|11|12)H$", example="2H", description="시간 범위 확장 1H-12H")
 
 class OriginDestination(BaseModel):
-    id: str = Field(..., description="여정의 고유 ID")
+    id: str = Field(..., description="여정 고유 ID")
     originLocationCode: str = Field(..., min_length=3, max_length=3, description="출발 공항 IATA 코드")
     destinationLocationCode: str = Field(..., min_length=3, max_length=3, description="도착 공항 IATA 코드")
     departureDateTimeRange: DateTimeRange = Field(..., description="출발 날짜 및 시간 범위")
 
 class Traveler(BaseModel):
-    id: str = Field(..., description="여행자의 고유 ID")
-    travelerType: str = Field(..., example="ADULT", description="여행자 유형 (ADULT, CHILD)")
+    id: str = Field(..., description="여행자 고유 ID")
+    travelerType: str = Field(..., example="ADULT", description="여행자 유형 ADULT CHILD")
 
 class CabinRestriction(BaseModel):
-    cabin: str = Field(..., example="ECONOMY", description="좌석 등급 (ECONOMY, PREMIUM_ECONOMY, BUSINESS, FIRST)")
-    coverage: str = Field(..., example="ALL_SEGMENTS", description="적용 범위 (MOST_SEGMENTS, AT_LEAST_ONE_SEGMENT, ALL_SEGMENTS)")
-    originDestinationIds: List[str] = Field(..., description="이 제한이 적용될 여정 ID 목록")
+    cabin: str = Field(..., example="ECONOMY", description="좌석 등급 ECONOMY BUSINESS 등")
+    coverage: str = Field(..., example="ALL_SEGMENTS", description="적용 범위 ALL_SEGMENTS 등")
+    originDestinationIds: List[str] = Field(..., description="제한 적용 여정 ID 목록")
 
 class ConnectionRestriction(BaseModel):
     maxNumberOfConnections: Optional[int] = Field(
@@ -56,18 +56,18 @@ class FlightFilters(BaseModel):
 
 class SearchCriteria(BaseModel):
     flightFilters: Optional[FlightFilters] = Field(None, description="항공편 필터")
-    maxFlightOffers: Optional[int] = Field(250, ge=1, le=250, description="반환될 최대 항공편 결과 수 (최대 250)")
+    maxFlightOffers: Optional[int] = Field(250, ge=1, le=250, description="최대 결과 수 최대 250")
 
 class FlightSearchRequest(BaseModel):
     originDestinations: List[OriginDestination] = Field(..., min_items=1, description="출발지 및 도착지 여정 목록")
     travelers: List[Traveler] = Field(..., min_items=1, description="여행자 목록")
-    sources: List[str] = Field(["GDS"], description="데이터 소스 목록 (예: GDS)")
+    sources: List[str] = Field(["GDS"], description="데이터 소스 목록 예 GDS")
     searchCriteria: Optional[SearchCriteria] = Field(None, description="추가 검색 조건")
     maxConnections: Optional[int] = Field(
         None, 
         ge=0, 
         le=2, 
-        description="최대 연결 횟수 (0:직항, 1:1회 경유, 2:2회 경유). None이면 제한 없음."
+        description="최대 연결 횟수 (0:직항, 1:1회 경유, 2:2회 경유). None이면 제한 없음"
     )
 
 class AirportSearchResponse(BaseModel):
@@ -96,6 +96,7 @@ amadeus_token_cache = {
     "expires_at": datetime.now()
 }
 
+# 아마데우스 인증 토큰 발급
 async def get_amadeus_auth_token() -> str:
 
     if amadeus_token_cache["token"] and datetime.now() < amadeus_token_cache["expires_at"]:
@@ -119,7 +120,7 @@ async def get_amadeus_auth_token() -> str:
             if not token:
                 raise HTTPException(
                     status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                    detail="Amadeus 인증 토큰 발급에 실패했습니다."
+                    detail="인증 토큰 발급 실패"
                 )
 
             amadeus_token_cache["token"] = token
@@ -130,24 +131,25 @@ async def get_amadeus_auth_token() -> str:
         except httpx.HTTPStatusError as e:
             raise HTTPException(
                 status_code=e.response.status_code,
-                detail=f"Amadeus 인증 API 오류: {e.response.text}"
+                detail=f"인증 API 오류 {e.response.text}"
             )
         except httpx.RequestError as e:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Amadeus 인증 요청 중 네트워크 오류 발생: {e}"
+                detail=f"인증 네트워크 오류 {e}"
             )
 
 AIRPORTS_DF = None
 try:
     csv_path = os.path.join("back", "통합된_공항정보.csv")
     AIRPORTS_DF = pd.read_csv(csv_path, encoding='UTF-8')
-    print("공항 정보 CSV 파일 로딩 성공.")
+    print("공항 CSV 로드 성공")
 except FileNotFoundError:
-    print(f"{csv_path} 파일을 찾을 수 없습니다.")
+    print(f"{csv_path} 파일 없음")
 except Exception as e:
-    print(f"Amadeus API로 대체 검색 시도.")
+    print("API 대체 검색 시도")
 
+# 공항 정보 검색
 @router.get(
     "/airports",
     summary="공항 정보 검색",
@@ -155,7 +157,7 @@ except Exception as e:
 )
 async def get_airports_route(
     keyword: str = Query(..., min_length=2, description="검색할 도시 또는 공항 키워드"),
-    page: int = Query(0, ge=0, description="페이지 오프셋 (10개 단위)"),
+    page: int = Query(0, ge=0, description="페이지 오프셋 10개 단위"),
     redis_client: redis.Redis = Depends(get_redis_from_pool)
 ):
     if AIRPORTS_DF is not None:
@@ -184,7 +186,7 @@ async def get_airports_route(
                 return {"airports": csv_results}
 
         except Exception as e:
-            print(f"Amadeus API로 대체")
+            print("API 대체")
 
     token = await get_amadeus_auth_token()
     headers = {"Authorization": f"Bearer {token}"}
@@ -214,14 +216,15 @@ async def get_airports_route(
         except httpx.HTTPStatusError as e:
             raise HTTPException(
                 status_code=e.response.status_code,
-                detail=f"공항 검색 실패: Amadeus API 응답 오류 - {e.response.text}"
+                detail=f"공항 검색 실패 API 오류 {e.response.text}"
             )
         except httpx.RequestError as e:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"공항 검색 요청 중 네트워크 오류 발생: {e}"
+                detail=f"공항 검색 네트워크 오류 {e}"
             )
 
+# 사용자별 공항 정보 저장
 @router.post(
     "/save-airport-data",
     summary="사용자별 공항 정보 쌍 저장",
@@ -259,8 +262,9 @@ async def save_airport_data(
 
     await redis_client.hset(destination_key, mapping=destination_data)
 
-    return {"message": "공항 정보가 성공적으로 저장되었습니다."}
+    return {"message": "공항 정보 저장 완료"}
 
+# 사용자별 공항 정보 조회
 @router.get(
     "/get-airport-data",
     summary="사용자별 공항 정보 쌍 조회",
@@ -279,7 +283,7 @@ async def get_airport_data(
     if not origin_data and not destination_data:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"사용자 '{user_id}'의 Redis에 저장된 공항 정보가 없습니다."
+            detail=f"사용자 {user_id} 저장된 공항 정보 없음"
         )
 
     return {
@@ -287,6 +291,7 @@ async def get_airport_data(
         "destination": destination_data if destination_data else None,
     }
 
+# 항공권 검색
 @router.post("/search-flights", summary="항공권 검색")
 async def search_flights(
     request_body: FlightSearchRequest,
@@ -320,14 +325,15 @@ async def search_flights(
         except httpx.HTTPStatusError as e:
             raise HTTPException(
                 status_code=e.response.status_code,
-                detail=f"항공권 검색 실패: Amadeus API 응답 오류 - {e.response.text}"
+                detail=f"항공권 검색 실패 API 오류 {e.response.text}"
             )
         except httpx.RequestError as e:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"항공권 검색 요청 중 네트워크 오류 발생: {e}"
+                detail=f"항공권 검색 네트워크 오류 {e}"
             )
 
+# 세션 데이터 삭제
 @router.post("/clear-session")
 async def clear_session_data(
     user_id: str = Depends(get_current_user_id),
@@ -346,6 +352,6 @@ async def clear_session_data(
     
     if keys_to_delete:
         await r.delete(*keys_to_delete)
-        return {"message": f"{len(keys_to_delete)}개의 세션 데이터가 삭제되었습니다."}
+        return {"message": f"{len(keys_to_delete)}개 세션 데이터 삭제 완료"}
     
-    return {"message": "삭제할 세션 데이터가 없습니다."}
+    return {"message": "삭제할 데이터 없음"}

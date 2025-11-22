@@ -28,6 +28,7 @@ UNKNOWN_TYPE = -1
 
 LATEST_PATH_ID_KEY = 'latest_path_id'
 
+# Redis에서 모든 노드 및 거리 데이터 로드
 async def fetch_all_nodes_and_distances(user_id: str, redis_conn: redis.Redis):
     try:
         pipeline = redis_conn.pipeline()
@@ -98,10 +99,10 @@ async def fetch_all_nodes_and_distances(user_id: str, redis_conn: redis.Redis):
 
         return all_nodes, distances
     except Exception as e:
-        print(f"Error fetching data from Redis: {e}")
+        print(f"Redis 데이터 로드 오류 {e}")
         return [], []
 
-# --- 거리 조회 헬퍼 함수 (Name 기반) ---
+# 노드 간 이동 시간 조회
 def get_duration_from_dict(origin, destination, distances_dict):
     key = (origin.get('name'), destination.get('name'))
 
@@ -112,6 +113,7 @@ def get_duration_from_dict(origin, destination, distances_dict):
 
     return distances_dict.get(key, float('inf'))
 
+# 사용자 일정 시간 제한 로드
 async def fetch_day_time_limits(user_id: str, redis_conn: redis.Redis):
     try:
         schedule_hash = await redis_conn.hgetall(f'user:{user_id}:schedule')
@@ -138,7 +140,7 @@ async def fetch_day_time_limits(user_id: str, redis_conn: redis.Redis):
         return time_limits
         
     except Exception as e:
-        print(f"Error fetching time limits from Redis: {e}")
+        print(f"시간 제한 로드 오류 {e}")
         today = datetime.now().date()
         start_default = datetime.combine(today, datetime.strptime('08:30', "%H:%M").time())
         end_default = datetime.combine(today, datetime.strptime('20:30', "%H:%M").time())
@@ -244,7 +246,7 @@ def initialize_population(start_node, destination_node, others, distances_dict, 
             population.append(path)
             
     if not population:
-        print(f"   >>> [Gene.py] 생성 실패! 원인분석: {debug_fail_counts}")
+        print(f"초기 경로 생성 실패 원인 {debug_fail_counts}")
 
     return population
 
@@ -257,6 +259,7 @@ NODE_TYPE_MAP = {
     'unknown': UNKNOWN_TYPE
 }
 
+# Numba 가속 적합도 계산
 @numba.njit(cache=True, parallel=True)
 def _calculate_fitness_numba(
     path_indices: np.ndarray,
@@ -384,7 +387,7 @@ def _calculate_fitness_numba(
         
     balance_score = (lunch_time_match_score + dinner_time_match_score) - meal_omission_penalty
 
-    # [최종] 페널티 차감 적용
+    # 페널티 차감 적용
     final_fitness = activity_score + efficiency_score + balance_score - penalty_score
     
     if len(path_indices) <= 2:
@@ -392,6 +395,7 @@ def _calculate_fitness_numba(
 
     return final_fitness
 
+# 적합도 계산 래퍼
 def calculate_fitness(
     path: list, 
     master_node_to_idx: dict, 
@@ -420,6 +424,7 @@ def calculate_fitness(
     )
     return final_fitness_score
 
+# 교차 연산
 def crossover(parent1, parent2, destination):
     if len(parent1) < 3 or len(parent2) < 3:
         return random.choice([parent1, parent2])
@@ -444,6 +449,7 @@ def crossover(parent1, parent2, destination):
     child = [parent1[0]] + final_middle + [parent1[-1]]
     return child
 
+# 토너먼트 선택
 def _tournament_selection(population, fitness_scores, k=5):
     best = None
     for _ in range(k):
@@ -453,6 +459,7 @@ def _tournament_selection(population, fitness_scores, k=5):
             best = ind
     return best
 
+# 돌연변이 연산
 def mutate(path, other_nodes, distances_dict, destination_node, end_time, start_time):
     if len(path) < 3:
         return path
@@ -474,6 +481,7 @@ def mutate(path, other_nodes, distances_dict, destination_node, end_time, start_
 
     return [path[0]] + path_middle + [path[-1]]
 
+# 경로 일정 포맷팅
 def _format_path_with_schedule(path, start_time, distances_dict):
     if not path:
         return []
@@ -503,7 +511,7 @@ def _format_path_with_schedule(path, start_time, distances_dict):
         
         travel_time = get_duration_from_dict(prev_node, node, distances_dict)
         if travel_time == float('inf'):
-            print(f"Error: Impossible travel from {prev_node['name']} to {node['name']}")
+            print(f"이동 불가 {prev_node['name']} -> {node['name']}")
             return [] 
 
         arrival_time = current_time + timedelta(minutes=travel_time)
@@ -524,7 +532,7 @@ def _format_path_with_schedule(path, start_time, distances_dict):
 
     return formatted_path
 
-#GA 메인 함수
+# 유전 알고리즘 실행
 def genetic_algorithm(
     start_node, destination_node, others, distances_dict, start_time, end_time, optimization_type, generations=100, population_size=150
 ):
@@ -570,7 +578,7 @@ def genetic_algorithm(
     # 초기 개체군 생성
     population = initialize_population(start_node, destination_node, others, distances_dict, start_time, end_time, allowed_meals_arr, population_size)
     
-    print(f"초기 생성된 유효 경로(Population) 개수: {len(population)}")
+    print(f"초기 경로 개수 {len(population)}")
     if not population:
         return [], -float('inf')
 
@@ -599,7 +607,7 @@ def genetic_algorithm(
         population = [p for _, p in sorted_population_with_scores]
         
         if generation % 20 == 0:
-            print(f">>> Generation {generation}: [{optimization_type}] 현재 최고 점수 = {final_fitness_scores[0]:.2f}")
+            print(f"세대 {generation} {optimization_type} 최고 점수 {final_fitness_scores[0]:.2f}")
 
         next_gen = []
         elite_size = int(population_size * 0.1)
@@ -624,8 +632,8 @@ def genetic_algorithm(
     best_final_fitness = final_fitness_scores_last_gen[best_idx]
     best_path_raw_nodes = population[best_idx]
     
-    print(f"최종 선택된 Best Path: {[node['name'] for node in best_path_raw_nodes]}")
-    print(f"최종 Best Fitness: {best_final_fitness:.2f}")
+    print(f"최종 선택 경로 {[node['name'] for node in best_path_raw_nodes]}")
+    print(f"최종 점수 {best_final_fitness:.2f}")
     
     if best_final_fitness <= -9999.0:
         return [], -float('inf')
@@ -634,7 +642,7 @@ def genetic_algorithm(
 
     return formatted_path, best_final_fitness
 
-# --- FastAPI 엔드포인트 ---
+# 생성된 경로 저장
 @router.post("/save-paths")
 async def save_generated_paths(
     paths_to_save: list = Body(...),
@@ -642,7 +650,7 @@ async def save_generated_paths(
     redis_conn: redis.Redis = Depends(get_redis_from_pool)
 ):
     if not paths_to_save:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="저장할 경로 데이터가 없습니다.")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="저장할 경로 없음")
     try:
         save_id = await redis_conn.incr(f'user:{user_id}:generated_path:counter')
         pipeline = redis_conn.pipeline()
@@ -655,11 +663,12 @@ async def save_generated_paths(
         pipeline.set(latest_id_key, str(save_id))
         
         await pipeline.execute()
-        return {"message": "일정이 성공적으로 저장되었습니다.", "save_id": save_id}
+        return {"message": "저장 완료", "save_id": save_id}
     except Exception as e:
-        print(f"Error saving paths to Redis: {e}")
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="일정 저장 중 서버 오류가 발생했습니다.")
+        print(f"Redis 저장 오류 {e}")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="저장 중 서버 오류")
 
+# 경로 생성 요청
 @router.post("/generate-paths/request", status_code=status.HTTP_202_ACCEPTED)
 async def request_generate_routes(
     user_id: str = Depends(get_current_user_id),
@@ -668,8 +677,9 @@ async def request_generate_routes(
 ):
     optimization_type = payload.get("optimization_type", "balance_priority")
     job = await arq_pool.enqueue_job('run_genetic_algorithm_task', user_id, optimization_type)
-    return {"message": f"'{optimization_type}' 경로 생성을 시작했습니다. 잠시 후 결과를 확인해주세요.", "job_id": job.job_id}
+    return {"message": f"{optimization_type} 경로 생성 시작", "job_id": job.job_id}
 
+# 경로 생성 결과 조회
 @router.get("/generate-paths/result/{job_id}")
 async def get_generated_routes_result(
     job_id: str, 
@@ -688,16 +698,17 @@ async def get_generated_routes_result(
     job_info = await job.result_info()
     
     if not job_info:
-        raise HTTPException(status_code=404, detail="Job not found in ARQ system.")
+        raise HTTPException(status_code=404, detail="작업 찾을 수 없음")
     
     if job_info.finish_time:
-        raise HTTPException(status_code=500, detail="Job finished but result is missing. Server side error.") 
+        raise HTTPException(status_code=500, detail="작업 완료했으나 결과 없음 서버 오류") 
         
     if not job_info.success:
-        raise HTTPException(status_code=500, detail="경로 생성 중 오류가 발생했습니다.")
+        raise HTTPException(status_code=500, detail="경로 생성 실패")
         
-    return {"status": "processing", "message": "3가지 경로가 아직 생성 중입니다."}
+    return {"status": "processing", "message": "경로 생성 중"}
 
+# 세션 데이터 삭제
 @router.post("/clear-session")
 async def clear_session_data(
     user_id: str = Depends(get_current_user_id),
@@ -717,6 +728,6 @@ async def clear_session_data(
     
     if keys_to_delete:
         await r.delete(*keys_to_delete)
-        return {"message": f"{len(keys_to_delete)}개의 세션 데이터가 삭제되었습니다."}
+        return {"message": f"{len(keys_to_delete)}개 세션 데이터 삭제 완료"}
     
-    return {"message": "삭제할 세션 데이터가 없습니다."}
+    return {"message": "삭제할 데이터 없음"}

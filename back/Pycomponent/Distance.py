@@ -8,6 +8,7 @@ from back.Pycomponent.LogSign import get_current_user_id
 
 router = APIRouter()
 
+# 거리 계산 작업 큐 등록
 @router.post("/calculate-transit-distances/", status_code=status.HTTP_202_ACCEPTED)
 async def trigger_transit_distance_calculation(
     user_id: str = Depends(get_current_user_id),
@@ -17,11 +18,12 @@ async def trigger_transit_distance_calculation(
     job = await arq_redis.enqueue_job('calculate_distances_task', user_id)
     
     return {
-        "message": "Distance calculation task has been queued.",
+        "message": "거리 계산 대기열 등록 완료",
         "job_id": job.job_id
     }
 
 
+# 거리 계산 작업 상태 조회
 @router.get("/calculate-transit-distances/status/{job_id}", status_code=status.HTTP_200_OK)
 async def get_distance_calculation_status(
     job_id: str,
@@ -37,8 +39,9 @@ async def get_distance_calculation_status(
 
         return status_data
 
-    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job status not found or expired.")
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="작업 상태 없음 또는 만료됨")
 
+# 세션 데이터 삭제 (경로 제외)
 @router.post("/clear-session")
 async def clear_session_data(
     user_id: str = Depends(get_current_user_id),
@@ -57,6 +60,6 @@ async def clear_session_data(
     
     if keys_to_delete:
         await r.delete(*keys_to_delete)
-        return {"message": f"{len(keys_to_delete)}개의 세션 데이터가 삭제되었습니다."}
+        return {"message": f"{len(keys_to_delete)}개 세션 데이터 삭제 완료"}
     
-    return {"message": "삭제할 세션 데이터가 없습니다."}
+    return {"message": "삭제할 데이터 없음"}

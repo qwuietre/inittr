@@ -63,6 +63,7 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None):
 
 router = APIRouter()
 
+# DB 세션 관리
 def get_db():
     db = SessionLocal()
     try:
@@ -72,21 +73,22 @@ def get_db():
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
 
+# 현재 사용자 ID 검증 및 추출
 async def get_current_user_id(token: str = Depends(oauth2_scheme)) -> str:
-    print(f"\n--- [get_current_user_id 디버깅 시작] ---")
-    print(f"[DEBUG] 수신된 토큰 (앞부분): '{token[:50]}...'")
+    print("\n[디버그] 사용자 ID 확인 시작")
+    print(f"[디버그] 수신 토큰 {token[:50]}")
 
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
+        detail="인증 실패",
         headers={"WWW-Authenticate": "Bearer"},
     )
     
     if not SECRET_KEY:
-        print(f"[ERROR] JWT_SECRET_KEY 환경 변수가 설정되지 않았습니다.")
+        print("[오류] 시크릿 키 미설정")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="서버 설정 오류: JWT_SECRET_KEY가 설정되지 않았습니다."
+            detail="서버 설정 오류"
         )
 
     try:
@@ -94,32 +96,34 @@ async def get_current_user_id(token: str = Depends(oauth2_scheme)) -> str:
         username: Optional[str] = payload.get("sub")
 
         if username is None:
-            print(f"[ERROR] JWT 토큰에 'sub' 클레임 (username)이 없습니다. Payload: {payload}")
+            print(f"[오류] 토큰 내 사용자 정보 없음 Payload {payload}")
             raise credentials_exception
         
-        print(f"[DEBUG] 디코딩된 사용자 ID (username): {username}")
-        print(f"get_current_user_id 디버깅\n")
+        print(f"[디버그] 사용자 ID {username}")
+        print("확인 종료\n")
         return username 
     except JWTError as e:
-        print(f"[ERROR] JWT 디코딩 오류: {e}")
+        print(f"[오류] 토큰 해독 오류 {e}")
         raise credentials_exception
 
+# 회원가입
 @router.post("/signup")
 def signup(user: UserCreate, db: Session = Depends(get_db)):
     db_user = db.query(User).filter(User.username == user.username).first()
     if db_user:
-        raise HTTPException(status_code=400, detail="이미 존재하는 사용자입니다.")
+        raise HTTPException(status_code=400, detail="사용자 중복")
     hashed_password = get_password_hash(user.password)
     new_user = User(username=user.username, hashed_password=hashed_password)
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
-    return {"message": "회원가입 성공"}
+    return {"message": "가입 완료"}
 
+# 로그인 및 토큰 발급
 @router.post("/login", response_model=Token)
 def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     user = db.query(User).filter(User.username == form_data.username).first()
     if not user or not verify_password(form_data.password, user.hashed_password):
-        raise HTTPException(status_code=401, detail="아이디 또는 비밀번호가 올바르지 않습니다.")
+        raise HTTPException(status_code=401, detail="로그인 정보 불일치")
     access_token = create_access_token(data={"sub": user.username}, expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
     return {"access_token": access_token, "token_type": "bearer"}

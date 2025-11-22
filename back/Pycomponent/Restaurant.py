@@ -1,6 +1,6 @@
 import os
 from dotenv import load_dotenv
-from fastapi import APIRouter, HTTPException, Depends, status
+from fastapi import APIRouter, HTTPException, Depends, status, Response
 from pydantic import BaseModel
 from typing import Optional, List, Dict, Any
 import httpx
@@ -19,6 +19,7 @@ PLACES_TEXT_SEARCH_API_URL = "https://maps.googleapis.com/maps/api/place/textsea
 GEOCODING_API_URL = "https://maps.googleapis.com/maps/api/geocode/json"
 PLACE_PHOTO_API_URL = "https://maps.googleapis.com/maps/api/place/photo"
 
+# 주소 기반 좌표 변환
 async def get_coordinates_from_address(address: str) -> Optional[Dict[str, float]]:
     params = {
         "address": address,
@@ -33,6 +34,7 @@ async def get_coordinates_from_address(address: str) -> Optional[Dict[str, float
             return data['results'][0]['geometry']['location']
         return None
 
+# Google Places API 호출 및 데이터 가공
 async def get_google_places(
     api_url: str,
     params: Dict[str, Any]
@@ -94,6 +96,7 @@ class SearchRequest(BaseModel):
     price_range: Optional[int] = None
     search_mode: str
 
+# 장소 검색
 @router.post("/search")
 async def search_restaurants(
     request: SearchRequest
@@ -103,7 +106,7 @@ async def search_restaurants(
     if request.category is not None and request.category not in VALID_CATEGORIES:
             raise HTTPException(
                 status_code=400,
-                detail=f"유효하지 않은 카테고리입니다. 다음 중 하나를 선택해주세요: {', '.join(VALID_CATEGORIES)}"
+                detail="카테고리 오류"
             )
     
     place_type_param = request.category
@@ -124,7 +127,7 @@ async def search_restaurants(
     if request.search_mode == 'placeName':
         coords = await get_coordinates_from_address(request.query)
         if not coords:
-            raise HTTPException(status_code=404, detail="입력하신 장소의 위치를 찾을 수 없습니다.")
+            raise HTTPException(status_code=404, detail="위치 확인 불가")
         target_location_coords = f"{coords['lat']},{coords['lng']}"
         
         search_params["location"] = target_location_coords
@@ -144,7 +147,7 @@ async def search_restaurants(
         
         coords = await get_coordinates_from_address(request.query)
         if not coords:
-            raise HTTPException(status_code=404, detail="입력하신 장소의 위치를 찾을 수 없습니다.")
+            raise HTTPException(status_code=404, detail="위치 확인 불가")
         target_location_coords = f"{coords['lat']},{coords['lng']}"
         search_params["location"] = target_location_coords
         search_params["radius"] = 1000
@@ -155,7 +158,7 @@ async def search_restaurants(
         api_to_use = PLACES_TEXT_SEARCH_API_URL
 
     else:
-        raise HTTPException(status_code=400, detail="유효하지 않은 검색 모드입니다.")
+        raise HTTPException(status_code=400, detail="검색 모드 오류")
 
     try:
         data = await get_google_places(
@@ -164,10 +167,10 @@ async def search_restaurants(
         )
         return data["results"]
     except httpx.HTTPStatusError as e:
-        error_detail = e.response.json() if e.response.text else "Google Places API 호출 오류"
-        raise HTTPException(status_code=e.response.status_code, detail=f"Google Places API 오류: {error_detail}")
+        error_detail = e.response.json() if e.response.text else "API 오류"
+        raise HTTPException(status_code=e.response.status_code, detail=f"Google API 오류 {error_detail}")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"서버 내부 오류 발생: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"서버 오류 {str(e)}")
 
 class RestaurantData(BaseModel):
     name: str
@@ -175,11 +178,6 @@ class RestaurantData(BaseModel):
     longitude: float
     price_range: Optional[int] = None
     duration: Optional[int] = None
-
-@router.post("/save") 
-async def save_restaurants(data_list: List[RestaurantData]):
-    raise HTTPException(status_code=501, detail="이 엔드포인트는 현재 구현되지 않았거나 더 이상 사용되지 않습니다.")
-
 
 class PlaceData(BaseModel):
     name: str
@@ -189,6 +187,7 @@ class PlaceData(BaseModel):
     price_range: Optional[int] = None
     duration: Optional[int] = None
 
+# 단일 장소 저장
 @router.post("/save-place")
 async def save_place(
     data: PlaceData,
@@ -225,12 +224,11 @@ async def save_place(
 
         await r.hset(redis_key, mapping=place_details)
 
-        return {
-            "message": f"{data.name} 정보가 '{redis_prefix}' 타입으로 사용자별 Redis에 성공적으로 저장되었습니다."
-        }
+        return Response(status_code=status.HTTP_200_OK)
     except Exception as e:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"데이터 저장 오류: {str(e)}")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"저장 오류 {str(e)}")
 
+# 세션 데이터 삭제 (경로 제외)
 @router.post("/clear-session")
 async def clear_session_data(
     user_id: str = Depends(get_current_user_id),
@@ -249,6 +247,5 @@ async def clear_session_data(
     
     if keys_to_delete:
         await r.delete(*keys_to_delete)
-        return {"message": f"{len(keys_to_delete)}개의 세션 데이터가 삭제되었습니다."}
-    
-    return {"message": "삭제할 세션 데이터가 없습니다."}
+        
+    return Response(status_code=status.HTTP_200_OK)

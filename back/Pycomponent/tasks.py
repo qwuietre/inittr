@@ -34,12 +34,13 @@ def chunk_list(lst, n):
     for i in range(0, len(lst), n):
         yield lst[i:i + n]
 
+# 사용자 일정 기반 총 가용 시간 계산
 async def get_total_available_time_from_schedule(user_id: str, redis_conn) -> int:
     total_minutes = 0
     try:
         schedule_hash = await redis_conn.hgetall(f"user:{user_id}:schedule")
         if not schedule_hash:
-            logger.warning(f"[{user_id}] 스케줄 정보가 없습니다. 기본 9시간 (540분)으로 설정합니다.")
+            logger.warning(f"{user_id} 스케줄 없음 기본값 사용")
             return 540
 
         for day_data_str in schedule_hash.values():
@@ -54,11 +55,12 @@ async def get_total_available_time_from_schedule(user_id: str, redis_conn) -> in
                 total_minutes += max(0, duration_delta.total_seconds() / 60)
     
     except Exception as e:
-        logger.error(f"[{user_id}] 스케줄 파싱 오류: {e}. 기본 540분으로 설정합니다.")
+        logger.error(f"{user_id} 스케줄 파싱 오류 {e}")
         return 540
     
     return total_minutes if total_minutes > 0 else 540
 
+# 장소 카테고리별 체류 시간 매핑
 def get_backend_duration_for_node(categories: list) -> int:
     attraction_durations = {
         'amusement_park': 480, 'casino': 240, 'hiking_area': 240, 
@@ -84,10 +86,8 @@ def get_backend_duration_for_node(categories: list) -> int:
         return 120
     return 60
 
+# 리뷰 상위 관광지 검색
 async def fetch_places_by_review(session, seed_node):
-    """
-    Places API v2(searchText)를 호출하여 리뷰 수 기준 상위 5개 관광지를 반환합니다.
-    """
     url = "https://places.googleapis.com/v1/places:searchText"
     
     FIELD_MASK = (
@@ -125,16 +125,17 @@ async def fetch_places_by_review(session, seed_node):
             return results[:5] 
             
     except httpx.HTTPStatusError as e:
-        logger.error(f"Google Places v2 API 오류 (Seed: {seed_node['name']}): {e}")
+        logger.error(f"API 오류 {seed_node['name']} {e}")
         return None
     except Exception as e:
-        logger.error(f"장소 탐색 중 오류 (Seed: {seed_node['name']}): {e}")
+        logger.error(f"탐색 오류 {seed_node['name']} {e}")
         return None
 
+# 일정 시간 부족 시 장소 보강
 async def enrich_node_pool(user_id: str, places_list: list, redis_conn, time_deficit_minutes: float):
     
     if not places_list:
-        logger.warning(f"[{user_id}] 보강을 위한 기준 장소가 없어 건너뜁니다.")
+        logger.warning(f"{user_id} 기준 장소 없음")
         return 0
 
     seed_candidates = [p for p in places_list if p.get('type') == 'attraction']
@@ -146,9 +147,8 @@ async def enrich_node_pool(user_id: str, places_list: list, redis_conn, time_def
     
     existing_node_names = {p['name'] for p in places_list}
     
-    logger.info(f"[{user_id}] {num_seeds}개의 시드 노드로 '리뷰 수 상위 관광지' 탐색 시작... (목표 시간: {time_deficit_minutes:.0f}분)")
+    logger.info(f"{user_id} 보강 탐색 시작 시드 {num_seeds}개 목표 {time_deficit_minutes:.0f}분")
 
-    # [수정] v2 API 헬퍼 함수 호출
     api_tasks = []
     async with httpx.AsyncClient(timeout=30.0) as client:
         for seed_node in seed_nodes:
@@ -163,16 +163,15 @@ async def enrich_node_pool(user_id: str, places_list: list, redis_conn, time_def
     all_potential_places = []
     for result_list in all_results_lists:
         if result_list:
-            all_potential_places.extend(result_list) # 리뷰 수 상위 5개 * N
+            all_potential_places.extend(result_list) 
     
     random.shuffle(all_potential_places) 
 
     for place in all_potential_places:
         if total_duration_added >= time_deficit_minutes:
-            logger.info(f"[{user_id}] 목표 보강 시간({time_deficit_minutes:.0f}분) 충족. 보강 중단.")
+            logger.info(f"{user_id} 목표 시간 충족")
             break
 
-        # [수정] v2 API 응답 형식 파싱
         place_name = place.get('displayName', {}).get('text')
         place_id = place.get('id')
             
@@ -181,7 +180,6 @@ async def enrich_node_pool(user_id: str, places_list: list, redis_conn, time_def
                 
         place_types = place.get('types', [])
         
-        # [수정] 숙박 유형 제외 필터
         if any(ptype in {"lodging", "hotel", "motel", "hostel", "resort"} for ptype in place_types):
             continue
         
@@ -194,7 +192,6 @@ async def enrich_node_pool(user_id: str, places_list: list, redis_conn, time_def
         redis_key = f"user:{user_id}:attraction:{place_name}"
         current_place_duration = get_backend_duration_for_node(place_types)
 
-        # [수정] v2 API 응답 형식 파싱
         place_data = {
             "id": place_id,
             "name": place_name,
@@ -213,11 +210,10 @@ async def enrich_node_pool(user_id: str, places_list: list, redis_conn, time_def
     if new_places_added_count > 0:
         await pipeline.execute()
 
-    logger.info(f"[{user_id}] 사용자에게 {new_places_added_count}개의 새 장소를 자동 보강했습니다. (총 {total_duration_added}분 추가)")
+    logger.info(f"{user_id} 장소 보강 완료 {new_places_added_count}곳 추가")
     return new_places_added_count
-# --- [수정됨] ---
 
-
+# Redis에서 사용자 장소 목록 로드
 async def fetch_all_user_places_from_redis(user_id: str, r):
     all_user_places = []
     cursor = 0
@@ -274,14 +270,14 @@ async def fetch_all_user_places_from_redis(user_id: str, r):
     
         if cursor == 0: break
         
-    logger.info(f"Loaded {len(all_user_places)} places for user {user_id} (excluding non-place keys).")
+    logger.info(f"{user_id} 장소 로드 완료 {len(all_user_places)}곳")
     return all_user_places
 
-
+# Google Distance Matrix API 호출
 async def calculate_distance_matrix_data(origins, destinations, mode="transit"):
     url = "https://maps.googleapis.com/maps/api/distancematrix/json"
     if not GOOGLE_API_KEY:
-        logger.error("GOOGLE_API_KEY is not set.")
+        logger.error("API 키 설정 필요")
         return None
         
     origins_str = "|".join([f"{o['latitude']},{o['longitude']}" for o in origins])
@@ -302,21 +298,22 @@ async def calculate_distance_matrix_data(origins, destinations, mode="transit"):
                 data = response.json()
                 if data.get("status") == "OK":
                     return data
-                logger.warning(f"Google API Error: {data.get('status')} - {data.get('error_message')}")
+                logger.warning(f"API 응답 오류 {data.get('status')}")
                 return None
     except Exception as e:
-        logger.error(f"Error during Distance Matrix API call: {e}")
+        logger.error(f"API 호출 중 오류 {e}")
         return None
 
+# 거리 계산 작업
 async def calculate_distances_task(ctx, user_id: str):
     redis_conn = ctx['redis']
     job_id = ctx['job_id']
     status_key = f"job_status:{job_id}"
 
     try:
-        logger.info(f"Job '{job_id}' started for user: {user_id}")
+        logger.info(f"{user_id} 작업 시작 job {job_id}")
         
-        await redis_conn.set(status_key, json.dumps({"status": "processing", "message": "사용자 장소 목록 로드 중..."}), ex=600)
+        await redis_conn.set(status_key, json.dumps({"status": "processing", "message": "장소 로드 중"}), ex=600)
 
         total_available_minutes = await get_total_available_time_from_schedule(user_id, redis_conn)
         all_user_places = await fetch_all_user_places_from_redis(user_id, redis_conn)
@@ -327,29 +324,29 @@ async def calculate_distances_task(ctx, user_id: str):
         )
         threshold_minutes = total_available_minutes * DURATION_THRESHOLD_RATIO
 
-        logger.info(f"[{user_id}] 총 여행 시간: {total_available_minutes:.0f}분. 현재 총 활동 시간: {current_total_duration}분. (보강 임계값: {threshold_minutes:.0f}분)")
+        logger.info(f"{user_id} 가용 {total_available_minutes:.0f}분 현재 {current_total_duration}분 임계 {threshold_minutes:.0f}분")
 
         if 0 < current_total_duration < threshold_minutes:
             
             time_deficit_minutes = threshold_minutes - current_total_duration
             
-            logger.info(f"[{user_id}] 현재 활동 시간({current_total_duration}분)이 임계값({threshold_minutes:.0f}분)보다 적어 자동 보강을 시작합니다. (부족한 시간: {time_deficit_minutes:.0f}분)")
-            await redis_conn.set(status_key, json.dumps({"status": "processing", "message": f"활동 시간이 부족하여({current_total_duration}분) 주변 장소를 탐색(보강) 중입니다..."}), ex=600)
+            logger.info(f"{user_id} 시간 부족으로 장소 보강 시작 부족 {time_deficit_minutes:.0f}분")
+            await redis_conn.set(status_key, json.dumps({"status": "processing", "message": "장소 부족으로 보강 중"}), ex=600)
             
             try:
                 await enrich_node_pool(user_id, all_user_places, redis_conn, time_deficit_minutes)
                 all_user_places = await fetch_all_user_places_from_redis(user_id, redis_conn)
             except Exception as e:
-                logger.error(f"[{user_id}] 장소 보강 중 오류 발생 (계속 진행): {e}", exc_info=True)
-                await redis_conn.set(status_key, json.dumps({"status": "processing", "message": "장소 보강 중 오류가 발생했으나, 기존 장소로 계속 진행합니다..."}), ex=600)
+                logger.error(f"{user_id} 보강 중 오류 발생 {e}", exc_info=True)
+                await redis_conn.set(status_key, json.dumps({"status": "processing", "message": "보강 오류 후 진행"}), ex=600)
 
 
         if not all_user_places:
-            logger.warning(f"No places found for user {user_id}. Job '{job_id}' finished early.")
-            await redis_conn.set(status_key, json.dumps({"status": "failed", "message": "처리할 장소가 없습니다."}), ex=600)
+            logger.warning(f"{user_id} 장소 없음")
+            await redis_conn.set(status_key, json.dumps({"status": "failed", "message": "장소 없음"}), ex=600)
             return
 
-        await redis_conn.set(status_key, json.dumps({"status": "processing", "message": f"{len(all_user_places)}개 장소 기준 거리 계산 시작..."}), ex=600)
+        await redis_conn.set(status_key, json.dumps({"status": "processing", "message": "거리 계산 시작"}), ex=600)
 
         processed_places_key = f"user:{user_id}:processed_place_ids"
         processed_place_ids = await redis_conn.smembers(processed_places_key)
@@ -358,14 +355,14 @@ async def calculate_distances_task(ctx, user_id: str):
         new_place_ids = all_place_ids - processed_place_ids
         
         if not new_place_ids:
-            logger.info(f"No new places to process for user {user_id}. Job '{job_id}' finished.")
-            await redis_conn.set(status_key, json.dumps({"status": "completed", "message": "새로 처리할 장소가 없습니다. (이미 계산됨)", "records_count": 0}), ex=600)
+            logger.info(f"{user_id} 신규 장소 없음 종료")
+            await redis_conn.set(status_key, json.dumps({"status": "completed", "message": "신규 장소 없음", "records_count": 0}), ex=600)
             return
 
         new_places = [p for p in all_user_places if p['id'] in new_place_ids]
         existing_places = [p for p in all_user_places if p['id'] in processed_place_ids]
         
-        logger.info(f"Processing {len(new_places)} new places against {len(existing_places)} existing places.")
+        logger.info(f"{user_id} 신규 및 기존 장소 처리 신규 {len(new_places)} 기존 {len(existing_places)}")
 
         api_tasks_with_chunks = []
         chunk_size = 10 
@@ -388,21 +385,21 @@ async def calculate_distances_task(ctx, user_id: str):
                 api_tasks_with_chunks.append((task, o_chunk, d_chunk))
 
         if not api_tasks_with_chunks:
-            logger.info(f"No API calls needed for user {user_id}. Finishing job.")
-            await redis_conn.set(status_key, json.dumps({"status": "completed", "message": "No API calls were necessary", "records_count": 0}), ex=600)
+            logger.info(f"{user_id} API 호출 불필요")
+            await redis_conn.set(status_key, json.dumps({"status": "completed", "message": "API 호출 불필요", "records_count": 0}), ex=600)
             return
 
         start_time = time.time()
         tasks = [t[0] for t in api_tasks_with_chunks]
         
         total_tasks = len(tasks)
-        logger.info(f"[{user_id}] 총 {total_tasks}개의 Distance Matrix API 호출 시작...")
-        await redis_conn.set(status_key, json.dumps({"status": "processing", "message": f"총 {total_tasks}개 API 작업 실행 중..."}), ex=600)
+        logger.info(f"{user_id} API 호출 시작 {total_tasks}개")
+        await redis_conn.set(status_key, json.dumps({"status": "processing", "message": f"API 작업 중 {total_tasks}개"}), ex=600)
         
         responses = await asyncio.gather(*tasks)
-        logger.info(f"Google API calls for user {user_id} completed in {time.time() - start_time:.2f}s.")
+        logger.info(f"{user_id} API 호출 완료 {time.time() - start_time:.2f}초")
         
-        await redis_conn.set(status_key, json.dumps({"status": "processing", "message": "API 응답 처리 및 저장 중..."}), ex=600)
+        await redis_conn.set(status_key, json.dumps({"status": "processing", "message": "결과 저장 중"}), ex=600)
         
         final_records_to_save = []
         for i, response in enumerate(responses):
@@ -441,17 +438,17 @@ async def calculate_distances_task(ctx, user_id: str):
             
             await pipe.execute()
             records_count = len(final_records_to_save)
-            message = f"Job '{job_id}' finished. Appended {records_count} new distance records for user {user_id}."
+            message = f"작업 완료 {records_count}건 저장"
         else:
-            message = f"Job '{job_id}' finished. No valid new transit durations could be calculated for user {user_id}."
+            message = "작업 완료 유효 경로 없음"
             await redis_conn.sadd(processed_places_key, *new_place_ids)
 
-        logger.info(message)
+        logger.info(f"job {job_id} {message}")
         await redis_conn.set(status_key, json.dumps({"status": "completed", "message": message, "records_count": records_count}), ex=600)
 
     except Exception as e:
-        logger.error(f"[{user_id}] Job '{job_id}' FAILED: {e}", exc_info=True)
+        logger.error(f"job {job_id} 작업 실패 {e}", exc_info=True)
         await redis_conn.set(status_key, json.dumps({
             "status": "failed", 
-            "message": f"작업 중 심각한 오류가 발생했습니다: {str(e)}"
+            "message": f"작업 중 오류 발생 {str(e)}"
         }), ex=600)

@@ -1,9 +1,8 @@
-import os
 import json
 import redis.asyncio as redis
 from dotenv import load_dotenv
 from typing import Optional, Dict, Any
-from fastapi import HTTPException, status, APIRouter, Depends, Path, Request, Query
+from fastapi import HTTPException, status, APIRouter, Depends, Path, Query
 
 from back.Pycomponent.LogSign import get_current_user_id
 from back.dependencies import get_redis_from_pool
@@ -16,6 +15,7 @@ PATH_PREFIX = 'generated_path'
 LATEST_PATH_ID_KEY = 'latest_path_id'
 
 
+# Redis에서 모든 일차 경로 조회
 async def get_all_generated_paths_from_redis(
     redis_conn: redis.Redis,
     user_id: str,
@@ -40,14 +40,15 @@ async def get_all_generated_paths_from_redis(
                 day_data = json.loads(data_str)
                 all_paths[f"day_{i+1}"] = day_data
             except json.JSONDecodeError as e:
-                print(f"JSON 파싱 오류 ({path_keys[i]}): {e}")
+                print(f"JSON 파싱 오류 {path_keys[i]} {e}")
             
     return all_paths
 
 
+# 전체 경로 데이터 조회
 @router.get("/user/all-generated-paths", response_model=Dict[str, Any])
 async def get_all_user_paths(
-    save_id: Optional[int] = Query(None, description="조회할 경로 세트의 고유 ID (생략 시 최신 경로 조회)"),
+    save_id: Optional[int] = Query(None, description="조회할 경로 세트 ID 생략 시 최신"),
     user_id: str = Depends(get_current_user_id),
     redis_conn: redis.Redis = Depends(get_redis_from_pool)
 ):
@@ -68,16 +69,17 @@ async def get_all_user_paths(
             latest_id_str = latest_id_bytes.decode('utf-8') if isinstance(latest_id_bytes, bytes) else str(latest_id_bytes)
             current_save_id = int(latest_id_str)
         except ValueError:
-            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="최신 경로 ID 형식이 올바르지 않습니다.")
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="최신 경로 ID 형식 오류")
 
     all_paths_data = await get_all_generated_paths_from_redis(redis_conn, user_id, current_save_id)
 
     if not all_paths_data:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"저장된 경로 데이터 없음 (Save ID: {current_save_id})")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"경로 데이터 없음 Save ID {current_save_id}")
 
     return all_paths_data
 
 
+# 특정 일차 경로 조회
 async def get_generated_path_from_redis(
     redis_conn: redis.Redis, 
     user_id: str, 
@@ -96,19 +98,20 @@ async def get_generated_path_from_redis(
         else:
             return None
     except json.JSONDecodeError as e:
-        print(f"JSON 파싱 오류 ({key}): {e}")
+        print(f"JSON 파싱 오류 {key} {e}")
         return None 
     except Exception as e:
-        print(f"Redis 데이터 로드 오류 ({key}): {e}")
+        print(f"Redis 로드 오류 {key} {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="서버 오류 (Redis)"
+            detail="서버 오류 Redis"
         )
 
+# 단일 일차 경로 조회
 @router.get("/user/generated-path/{day_index}", response_model=Optional[Dict[str, Any]])
 async def get_user_day_path(
-    day_index: int = Path(..., ge=1, description="일차 (1부터 시작)"),
-    save_id: Optional[int] = Query(None, description="조회할 경로 세트의 고유 ID (생략 시 최신 경로 조회)"),
+    day_index: int = Path(..., ge=1, description="일차 1부터 시작"),
+    save_id: Optional[int] = Query(None, description="조회할 경로 세트 ID 생략 시 최신"),
     user_id: str = Depends(get_current_user_id), 
     redis_conn: redis.Redis = Depends(get_redis_from_pool) 
 ):
@@ -127,7 +130,7 @@ async def get_user_day_path(
         if latest_id_bytes is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, 
-                detail="저장된 경로 데이터 세트가 없습니다."
+                detail="저장된 경로 없음"
             )
         
         try:
@@ -136,7 +139,7 @@ async def get_user_day_path(
         except ValueError:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
-                detail="최신 경로 ID 형식이 올바르지 않습니다."
+                detail="최신 경로 ID 형식 오류"
             )
     
     day_result = await get_generated_path_from_redis(redis_conn, user_id, current_save_id, day_index)
@@ -144,7 +147,7 @@ async def get_user_day_path(
     if day_result is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"경로 데이터 없음 (Save ID: {current_save_id}, Day: {day_index})"
+            detail=f"경로 데이터 없음 Save ID {current_save_id} Day {day_index}"
         )
 
     return day_result

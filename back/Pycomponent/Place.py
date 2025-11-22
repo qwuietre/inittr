@@ -1,7 +1,6 @@
 import os
-import json
 from dotenv import load_dotenv
-from fastapi import APIRouter, Query, HTTPException, Depends, status
+from fastapi import APIRouter, Query, HTTPException, Depends, status, Response
 from pydantic import BaseModel
 from typing import Optional, List, Dict, Any
 import redis.asyncio as redis
@@ -29,6 +28,7 @@ ALLOWED_PLACE_TYPES = [
     "shopping_mall", "theater"
 ]
 
+# Google Places V2 API 호출
 async def fetch_v2_places(
     query: str,
     location_bias: Optional[Dict[str, Any]] = None,
@@ -119,6 +119,7 @@ async def fetch_v2_places(
     filtered_results.sort(key=lambda x: (x.get("user_ratings_total", 0) * x.get("rating", 0)), reverse=True)
     return filtered_results
 
+# 도시 이름으로 좌표 검색
 @router.get("/geocode")
 async def get_coordinates_from_city_name(city_name: str = Query(..., description="도시 이름 (예: Seoul)")):
     try:
@@ -146,30 +147,31 @@ async def get_coordinates_from_city_name(city_name: str = Query(..., description
                     raise
 
         if not data.get("results"):
-            raise HTTPException(status_code=404, detail="위치 변환 실패: 요청된 도시를 찾을 수 없습니다.")
+            raise HTTPException(status_code=404, detail="도시 확인 불가")
 
         location = data["results"][0]["geometry"]["location"]
         return {"lat": location["lat"], "lng": location["lng"]}
     except httpx.HTTPStatusError as e:
-        raise HTTPException(status_code=e.response.status_code, detail=f"Google Geocoding API 호출 오류: {e.response.text}")
+        raise HTTPException(status_code=e.response.status_code, detail=f"Geocoding API 오류 {e.response.text}")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"서버 오류 발생: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"서버 오류 {str(e)}")
 
+# 위치 기반 장소 검색
 @router.get("/places-by-location")
 async def get_places_by_location_route(
-    location: str = Query(..., description="검색할 위치 (위도,경도 형식)"),
-    type: str = Query("tourist_attraction", description="검색할 장소 유형 (V2 primaryType 기준)"),
-    min_reviews: int = Query(200, description="최소 리뷰 개수")
+    location: str = Query(..., description="검색 위치 위도 경도"),
+    type: str = Query("tourist_attraction", description="장소 유형 V2 기준"),
+    min_reviews: int = Query(200, description="최소 리뷰 수")
 ):
     if type not in ALLOWED_PLACE_TYPES:
-        raise HTTPException(status_code=400, detail=f"허용되지 않는 장소 유형입니다: {type}. 허용된 유형: {', '.join(ALLOWED_PLACE_TYPES)}")
+        raise HTTPException(status_code=400, detail=f"허용되지 않는 유형 {type}")
 
     try:
 
         try:
             lat, lng = map(float, location.split(','))
         except ValueError:
-            raise HTTPException(status_code=400, detail="location 파라미터 형식이 잘못되었습니다. '위도,경도' 형식이어야 합니다.")
+            raise HTTPException(status_code=400, detail="위치 형식 오류 위도 경도 필요")
 
         location_bias = {
              "circle": {
@@ -202,15 +204,16 @@ async def get_places_by_location_route(
         ]
         return {"places": result}
     except httpx.HTTPStatusError as e:
-        raise HTTPException(status_code=e.response.status_code, detail=f"Google Places API (V2) 호출 오류: {e.response.text}")
+        raise HTTPException(status_code=e.response.status_code, detail=f"API 오류 {e.response.text}")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"서버 오류 발생: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"서버 오류 {str(e)}")
 
+# 이름 또는 일반 검색어로 장소 검색
 @router.get("/places-by-name")
 async def get_places_by_name_route(
-    query: str = Query(..., description="검색할 장소 이름 또는 일반 검색어"),
-    location: Optional[str] = Query(None, description="선택 사항: 검색할 위치 (위도,경도 형식)"),
-    min_reviews: int = Query(100, description="최소 리뷰 개수")
+    query: str = Query(..., description="장소명 또는 검색어"),
+    location: Optional[str] = Query(None, description="선택 위치 위도 경도"),
+    min_reviews: int = Query(100, description="최소 리뷰 수")
 ):
     try:
         location_bias = None
@@ -220,11 +223,11 @@ async def get_places_by_name_route(
                 location_bias = {
                     "circle": {
                         "center": {"latitude": lat, "longitude": lng},
-                        "radius": 2000 # 2km 반경
+                        "radius": 2000
                     }
                 }
             except ValueError:
-                print("Warning: location parameter format is invalid for bias.")
+                print("위치 파라미터 형식 오류 무시됨")
 
 
         places = await fetch_v2_places(
@@ -235,9 +238,9 @@ async def get_places_by_name_route(
         
         return {"places": places} 
     except httpx.HTTPStatusError as e:
-        raise HTTPException(status_code=e.response.status_code, detail=f"Google Places API (V2) 호출 오류: {e.response.text}")
+        raise HTTPException(status_code=e.response.status_code, detail=f"API 오류 {e.response.text}")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"서버 오류 발생: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"서버 오류 {str(e)}")
 
 class PlaceData(BaseModel):
     name: str
@@ -246,6 +249,7 @@ class PlaceData(BaseModel):
     category: str
     duration: Optional[int] = None
 
+# 관광지 정보 저장
 @router.post("/save-attraction-place")
 async def save_attraction_place(
     data: PlaceData,
@@ -266,10 +270,11 @@ async def save_attraction_place(
 
         await r.hset(redis_key, mapping=place_details)
 
-        return {"message": "장소가 성공적으로 저장되었습니다."} 
+        return Response(status_code=status.HTTP_200_OK)
     except Exception as e:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"데이터 저장 오류: {str(e)}")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"저장 오류 {str(e)}")
 
+# 세션 데이터 삭제 (생성 경로 제외)
 @router.post("/clear-session")
 async def clear_session_data(
     user_id: str = Depends(get_current_user_id),
@@ -288,6 +293,5 @@ async def clear_session_data(
     
     if keys_to_delete:
         await r.delete(*keys_to_delete)
-        return {"message": f"{len(keys_to_delete)}개의 세션 데이터가 삭제되었습니다."}
     
-    return {"message": "삭제할 세션 데이터가 없습니다."}
+    return Response(status_code=status.HTTP_200_OK)
