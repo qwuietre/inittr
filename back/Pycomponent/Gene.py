@@ -14,7 +14,7 @@ from back.dependencies import get_redis_from_pool, get_arq_redis_pool
 
 router = APIRouter()
 
-# --- 상수 정의 ---
+# 상수 정의
 KST_OFFSET_NS = 9 * 3600 * 1_000_000_000
 NANOSECONDS_PER_MINUTE = 60 * 1_000_000_000
 DAY_NS = 24 * 3600 * 1_000_000_000
@@ -70,7 +70,6 @@ async def fetch_all_nodes_and_distances(user_id: str, redis_conn: redis.Redis):
             
             node_name = node_data.get('name', key_str) 
 
-            # Redis 타입/카테고리 파싱
             node_type = 'unknown'
             redis_type = node_data.get('type')
             redis_category = node_data.get('category')
@@ -87,8 +86,8 @@ async def fetch_all_nodes_and_distances(user_id: str, redis_conn: redis.Redis):
                 elif 'airport' in key_str: node_type = 'airport'
             
             all_nodes.append({
-                'id': node_name,    # ID = Name
-                'name': node_name,  # Name = Name
+                'id': node_name,
+                'name': node_name,
                 'lng': float(node_data.get('longitude', 0.0)),
                 'lat': float(node_data.get('latitude', 0.0)),
                 'duration': int(node_data.get('duration', 60)),
@@ -145,15 +144,13 @@ async def fetch_day_time_limits(user_id: str, redis_conn: redis.Redis):
         end_default = datetime.combine(today, datetime.strptime('20:30', "%H:%M").time())
         return [(start_default, end_default)]
 
-# --- 초기 개체군 생성 ---
+# 초기 개체군 생성
 def initialize_population(start_node, destination_node, others, distances_dict, start_time, end_time, allowed_meals_arr, population_size=100):
     population = []
     
-    # 1. 점심 시간: 11:00 ~ 14:00
     lunch_start = datetime.strptime("11:00", "%H:%M").time()
     lunch_end = datetime.strptime("14:00", "%H:%M").time()
     
-    # 2. 저녁 시간: 17:00 ~ 19:30
     dinner_start = datetime.strptime("17:00", "%H:%M").time()
     dinner_end = datetime.strptime("19:30", "%H:%M").time()
 
@@ -180,7 +177,6 @@ def initialize_population(start_node, destination_node, others, distances_dict, 
             for i, next_node in enumerate(available_nodes):
                 travel_time = get_duration_from_dict(last_node, next_node, distances_dict)
                 
-                # 1. 연결 끊김 체크
                 if travel_time == float('inf'): 
                     debug_fail_counts["connection_fail"] += 1
                     continue
@@ -192,7 +188,6 @@ def initialize_population(start_node, destination_node, others, distances_dict, 
                 
                 node_total_duration = travel_time + next_node.get('duration', 0)
                 
-                # 2. 시간 초과 체크
                 if (current_daily_time + timedelta(minutes=node_total_duration + return_time)) > end_time:
                     debug_fail_counts["time_over"] += 1
                     continue
@@ -200,7 +195,6 @@ def initialize_population(start_node, destination_node, others, distances_dict, 
                 is_valid_node = True
                 meal_type = None
                 
-                # 식사/Bar 로직
                 if next_node['type'] == 'bar':
                     if len(available_nodes) > 1: is_valid_node = False
                 elif next_node['type'] == 'restaurant':
@@ -209,7 +203,6 @@ def initialize_population(start_node, destination_node, others, distances_dict, 
                     else:
                         arrival_time_only = (current_daily_time + timedelta(minutes=travel_time)).time()
                         
-                        # 19:30 이전에 도착해야만 저녁으로 인정
                         if lunch_start <= arrival_time_only < lunch_end and 'lunch' in allowed_meals and 'lunch' not in meals_added_today:
                             meal_type = 'lunch'
                         elif dinner_start <= arrival_time_only < dinner_end and 'dinner' in allowed_meals and 'dinner' not in meals_added_today:
@@ -264,7 +257,6 @@ NODE_TYPE_MAP = {
     'unknown': UNKNOWN_TYPE
 }
 
-# --- Numba Fitness Function (중복 식당 과식 페널티 적용) ---
 @numba.njit(cache=True, parallel=True)
 def _calculate_fitness_numba(
     path_indices: np.ndarray,
@@ -296,7 +288,6 @@ def _calculate_fitness_numba(
     dinner_time_match_score = 0.0
     bar_bonus_score = 0.0
 
-    # [추가] 페널티 점수 누적 변수 (중복 식당 방지)
     penalty_score = 0.0
 
     current_time_ns = start_time_ns
@@ -330,7 +321,6 @@ def _calculate_fitness_numba(
             is_lunch_time = (time_of_day_ns < LUNCH_DINNER_SPLIT_NS)
             
             if is_lunch_time:
-                # 1. 점심 허용됨 & 아직 안 먹음 -> 정상 점수 로직
                 if allowed_meals_arr[0] == 1 and meals_eaten_today[0] == 0:
                     meals_eaten_today[0] = 1
                     restaurant_count += 1
@@ -341,11 +331,9 @@ def _calculate_fitness_numba(
                         quality_ratio = 1.0 - (dist_from_center / LUNCH_MAX_DEVIATION_NS)
                         lunch_time_match_score = 15.0 * (quality_ratio ** 2)
                 else:
-                    # [핵심] 이미 먹었거나 허용 안 됐는데 또 감 -> 과식 페널티 100점
                     penalty_score += 100.0
 
             else: 
-                # 1. 저녁 허용됨 & 아직 안 먹음 -> 정상 점수 로직
                 if allowed_meals_arr[1] == 1 and meals_eaten_today[1] == 0:
                     meals_eaten_today[1] = 1
                     restaurant_count += 1
@@ -356,7 +344,6 @@ def _calculate_fitness_numba(
                         quality_ratio = 1.0 - (dist_from_center / DINNER_MAX_DEVIATION_NS)
                         dinner_time_match_score = 15.0 * (quality_ratio ** 2)
                 else:
-                    # [핵심] 이미 먹었거나 허용 안 됐는데 또 감 -> 과식 페널티 100점
                     penalty_score += 100.0
 
         elif to_node_type == BAR_TYPE:
@@ -537,31 +524,30 @@ def _format_path_with_schedule(path, start_time, distances_dict):
 
     return formatted_path
 
-# --- GA 메인 함수 ---
+#GA 메인 함수
 def genetic_algorithm(
     start_node, destination_node, others, distances_dict, start_time, end_time, optimization_type, generations=100, population_size=150
 ):
-    # 1. 시간 및 식사 제약 조건 설정
+    # 시간 및 식사 제약 조건 설정
     start_hour_only = start_time.time()
     end_hour_only = end_time.time()
     
     LUNCH_DINNER_SPLIT_TIME = datetime.strptime("16:00", "%H:%M").time()
     LUNCH_START_TIME = datetime.strptime("10:00", "%H:%M").time()
     
-    # 저녁 식사 가능한 마지막 시간: 19:30 (요청 반영)
     DINNER_END_TIME = datetime.strptime("19:30", "%H:%M").time()
 
     can_have_lunch = 1 if start_hour_only < LUNCH_DINNER_SPLIT_TIME and end_hour_only > LUNCH_START_TIME else 0
     can_have_dinner = 1 if start_hour_only < DINNER_END_TIME and end_hour_only > LUNCH_DINNER_SPLIT_TIME else 0
     allowed_meals_arr = np.array([can_have_lunch, can_have_dinner], dtype=np.int8)
 
-    # 2. 전체 노드 리스트 구성
+    # 전체 노드 리스트 구성
     all_ga_nodes = [start_node] + list(others) + [destination_node]
     num_master_nodes = len(all_ga_nodes)
     
     master_node_to_idx = {node['name']: i for i, node in enumerate(all_ga_nodes)}
     
-    # 3. 거리 행렬(Matrix) 생성 (Numba용)
+    # 행렬 생성
     master_distance_matrix = np.full((num_master_nodes, num_master_nodes), np.inf, dtype=np.float64)
     
     for i in range(num_master_nodes):
@@ -575,20 +561,20 @@ def genetic_algorithm(
                 key = (node_i.get('name'), node_j.get('name'))
                 master_distance_matrix[i, j] = distances_dict.get(key, np.inf)
 
-    # 4. 속성 행렬(Attribute Matrix) 생성
+    # 행렬 생성
     master_attributes_arr = np.zeros((num_master_nodes, 2), dtype=np.int32)
     for i, node in enumerate(all_ga_nodes):
         master_attributes_arr[i, 0] = NODE_TYPE_MAP.get(node['type'], UNKNOWN_TYPE)
         master_attributes_arr[i, 1] = node.get('duration', 60)
     
-    # 5. 초기 개체군 생성 (19:30 기준 적용됨)
+    # 초기 개체군 생성
     population = initialize_population(start_node, destination_node, others, distances_dict, start_time, end_time, allowed_meals_arr, population_size)
     
     print(f"초기 생성된 유효 경로(Population) 개수: {len(population)}")
     if not population:
         return [], -float('inf')
 
-    # 6. 피트니스 캐싱
+    # 피트니스 캐싱
     fitness_cache = {} 
 
     def get_cached_fitness(path):
@@ -603,7 +589,7 @@ def genetic_algorithm(
         fitness_cache[path_tuple] = scores
         return scores
 
-    # 7. 유전 알고리즘 메인 루프
+    # 유전 알고리즘 메인 루프
     for generation in range(generations):
         all_fitness_scores = [get_cached_fitness(p) for p in population]
         sorted_population_with_scores = sorted(zip(all_fitness_scores, population), 

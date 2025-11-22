@@ -32,7 +32,7 @@ function App() {
         <Route path="/distance" element={<Distance />} />
         <Route path="/gene" element={<Gene />} />
         <Route path="/hotel-booking/:hotelId/:offerId" element={<HotelBooking />} />
-        <Route path="/map" element={<Map />} /> {/* setAddress props 제거 */}
+        <Route path="/map" element={<Map />} />
       </Routes>
     </Router>
   );

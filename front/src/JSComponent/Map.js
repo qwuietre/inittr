@@ -1,16 +1,14 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from 'react-router-dom';
 
-// --- 설정 상수 ---
+// 설정 상수
 const Maps_API_KEY = process.env.REACT_APP_GOOGLE_API_KEY;
 const MAP_ID = process.env.REACT_APP_MAP_ID;
 const API_BASE_URL = "http://localhost:8000";
 const SCRIPT_ID = 'google-maps-script';
 
-// Places API 및 Drawing 등 필요한 라이브러리 로드
 const libraries = ["places"];
 
-// 요일별 경로 색상
 const DAY_COLORS = [
     '#FF4136', '#2ECC40', '#0074D9', '#FF851B',
     '#B10DC9', '#FFDC00', '#7FDBFF'
@@ -18,16 +16,14 @@ const DAY_COLORS = [
 
 const defaultCenter = { lat: 37.5665, lng: 126.9780 };
 
-// --- Google Maps 스크립트 로더 훅 ---
+// Google Maps 스크립트 로더
 const useGoogleMapsLoader = ({ googleMapsApiKey, libraries }) => {
     const [isLoaded, setIsLoaded] = useState(false);
 
     useEffect(() => {
         if (isLoaded) return;
-        // API 키가 유효하지 않으면 중단
         if (!googleMapsApiKey || googleMapsApiKey === "YOUR_VALID_API_KEY_HERE") return;
 
-        // 이미 스크립트가 로드되어 있다면 바로 true 설정
         if (document.getElementById(SCRIPT_ID) && window.google) {
             setIsLoaded(true);
             return;
@@ -61,12 +57,10 @@ export default function Map() {
     const mapContainerRef = useRef(null);
     const mapInstanceRef = useRef(null);
     
-    // 지도 위에 그려진 객체들을 추적하여 삭제 시 사용
     const polylineInstancesRef = useRef([]);
     const directionsRenderersRef = useRef([]);
     const markersRef = useRef([]); 
     
-    // Google API 서비스 인스턴스
     const infoWindowRef = useRef(null);
     const placesServiceRef = useRef(null);
     const directionsServiceRef = useRef(null);
@@ -81,13 +75,11 @@ export default function Map() {
 
     const isApiKeyInvalid = !Maps_API_KEY || Maps_API_KEY === "YOUR_VALID_API_KEY_HERE";
 
-    // 스크립트 로드 호출
     const { isLoaded: isGoogleApiLoaded } = useGoogleMapsLoader({
         googleMapsApiKey: isApiKeyInvalid ? '' : Maps_API_KEY,
         libraries: libraries,
     });
 
-    // 맵의 보여지는 영역(Bounds)을 데이터에 맞춰 자동 조정
     const adjustMapBounds = useCallback((data, map) => {
         if (!map || !window.google || Object.keys(data).length === 0) return;
 
@@ -117,13 +109,11 @@ export default function Map() {
     const fetchPlaceDetails = (location, map, marker, placeName) => {
         if (!placesServiceRef.current || !infoWindowRef.current) return;
 
-        // 검색 결과를 처리하고 InfoWindow를 띄우는 내부 함수
         const processResult = (place) => {
              const photoUrl = place.photos && place.photos.length > 0 
                 ? place.photos[0].getUrl({maxWidth: 250, maxHeight: 150}) 
                 : null;
 
-            // InfoWindow 내용 구성 (HTML)
             const content = `
                 <div style="padding: 5px; max-width: 220px; font-family: sans-serif;">
                     <h3 style="font-weight: bold; font-size: 16px; margin: 0 0 5px 0;">${place.name}</h3>
@@ -141,24 +131,21 @@ export default function Map() {
             infoWindowRef.current.open(map, marker);
         };
 
-        // 장소 이름이 있으면 textSearch 수행 (정확도 높음)
         if (placeName) {
             const request = {
                 query: placeName,
                 location: location,
-                radius: 500 // 좌표 기준 500m 반경 내에서 이름 검색
+                radius: 500 
             };
 
             placesServiceRef.current.textSearch(request, (results, status) => {
                 if (status === window.google.maps.places.PlacesServiceStatus.OK && results.length > 0) {
                     processResult(results[0]);
                 } else {
-                    // 이름 검색 실패 시 좌표 정보 표시
                     showBasicInfoWindow(location, map, marker, placeName || "장소 정보 없음");
                 }
             });
         } else {
-            // 이름이 없으면 좌표 기반 nearbySearch 수행 (Fallback)
              const request = {
                 location: location,
                 radius: 50,
@@ -173,7 +160,6 @@ export default function Map() {
         }
     };
 
-    // 기본 정보창 (상세 정보 실패 시)
     const showBasicInfoWindow = (location, map, marker, title) => {
         infoWindowRef.current.setContent(`
             <div style="padding: 8px;">
@@ -193,7 +179,6 @@ export default function Map() {
 
         const GoogleMaps = window.google.maps;
 
-        // 1. 지도 객체 초기화 (최초 1회만)
         if (!mapInstanceRef.current) {
             const map = new GoogleMaps.Map(mapContainerRef.current, {
                 center: defaultCenter,
@@ -202,11 +187,10 @@ export default function Map() {
                 fullscreenControl: false,
                 mapTypeControl: false,
                 streetViewControl: false,
-                clickableIcons: false, // 기본 POI 클릭 비활성화
+                clickableIcons: false, 
             });
             mapInstanceRef.current = map;
 
-            // 서비스 객체들 초기화
             directionsServiceRef.current = new GoogleMaps.DirectionsService();
             placesServiceRef.current = new GoogleMaps.places.PlacesService(map);
             infoWindowRef.current = new GoogleMaps.InfoWindow();
@@ -217,7 +201,6 @@ export default function Map() {
         const map = mapInstanceRef.current;
         const directionsService = directionsServiceRef.current;
 
-        // 2. 기존 마커 및 경로 제거 (Clean up)
         polylineInstancesRef.current.forEach(p => p.setMap(null));
         polylineInstancesRef.current = [];
         directionsRenderersRef.current.forEach(r => r.setMap(null));
@@ -225,17 +208,14 @@ export default function Map() {
         markersRef.current.forEach(m => m.setMap(null));
         markersRef.current = [];
 
-        // 3. 데이터 순회 및 그리기
         Object.keys(data).forEach((dayKey) => {
             const dayData = data[dayKey];
             const dayIndex = parseInt(dayKey.split('_')[1], 10) - 1;
             const color = DAY_COLORS[dayIndex % DAY_COLORS.length];
             const pathPoints = dayData.path || [];
 
-            // A. 마커 생성 (노드)
             pathPoints.forEach((point, idx) => {
                 const position = new GoogleMaps.LatLng(point.lat, point.lng);
-                // 데이터에 있는 장소 이름을 사용, 없으면 기본 이름
                 const placeName = point.name || `Day ${dayIndex + 1} - Point ${idx + 1}`;
 
                 const marker = new GoogleMaps.Marker({
@@ -252,20 +232,16 @@ export default function Map() {
                     },
                 });
 
-                // 클릭 이벤트 리스너
                 marker.addListener("click", () => {
-                    // 로딩 표시
                     infoWindowRef.current.setContent(`<div style="padding:10px; font-size:12px;">'${placeName}' 정보 불러오는 중...</div>`);
                     infoWindowRef.current.open(map, marker);
                     
-                    // 상세 정보 요청 (이름 전달)
                     fetchPlaceDetails(position, map, marker, point.name); 
                 });
 
                 markersRef.current.push(marker);
             });
 
-            // B. 경로(선) 그리기
             if (pathPoints.length >= 2) {
                 const origin = pathPoints[0];
                 const destination = pathPoints[pathPoints.length - 1];
@@ -286,7 +262,7 @@ export default function Map() {
                         const renderer = new GoogleMaps.DirectionsRenderer({
                             map: map,
                             directions: response,
-                            suppressMarkers: true, // 기본 마커 숨김
+                            suppressMarkers: true, 
                             preserveViewport: true,
                             polylineOptions: {
                                 strokeColor: color,
@@ -296,7 +272,6 @@ export default function Map() {
                         });
                         directionsRenderersRef.current.push(renderer);
                     } else {
-                        // 실패 시 직선(Polyline) Fallback
                         const polylinePath = pathPoints.map(p => ({ lat: p.lat, lng: p.lng }));
                         const polyline = new GoogleMaps.Polyline({
                             path: polylinePath,
@@ -360,15 +335,12 @@ export default function Map() {
     };
 
     // --- useEffect 모음 ---
-
-    // 데이터 변경 시 지도 업데이트
     useEffect(() => {
         if (isGoogleApiLoaded && !loading && !isApiKeyInvalid && window.google?.maps) {
             renderMapAndPaths(pathsData);
         }
     }, [isGoogleApiLoaded, isApiKeyInvalid, pathsData, loading, renderMapAndPaths]);
 
-    // 초기 데이터 로드
     useEffect(() => {
         if (isApiKeyInvalid) {
             setLoading(false);
@@ -378,7 +350,6 @@ export default function Map() {
         fetchPaths();
     }, [isApiKeyInvalid]);
 
-    // 컴포넌트 언마운트 시 정리
     useEffect(() => {
         return () => {
             if (infoWindowRef.current) infoWindowRef.current.close();
@@ -387,7 +358,6 @@ export default function Map() {
     }, []);
 
     // --- Render (조건부 렌더링) ---
-
     if (isApiKeyInvalid) {
         return (
             <div className="flex justify-center items-center h-screen w-screen bg-gray-100">
@@ -414,17 +384,12 @@ export default function Map() {
 
     return (
         <div className="relative w-screen h-screen">
-            {/* [중요] 지도 컨테이너
-                React 자식 요소를 절대 넣지 마십시오 (removeChild 에러 원인).
-                로딩 창 등은 형제 요소(Sibling)로 배치해야 합니다.
-            */}
             <div 
                 ref={mapContainerRef} 
                 className="w-full h-full"
                 style={{ width: '100vw', height: '100vh' }}
             />
 
-            {/* 로딩 인디케이터 (오버레이) */}
             {(loading || (!mapInstanceRef.current && isGoogleApiLoaded)) && (
                 <div className="absolute inset-0 flex justify-center items-center bg-white bg-opacity-80 z-20">
                     <div className="text-xl font-semibold text-gray-700 animate-pulse">
@@ -433,7 +398,6 @@ export default function Map() {
                 </div>
             )}
 
-            {/* 범례 및 상태 패널 */}
             <div className="absolute top-4 right-4 bg-white p-4 rounded-xl shadow-2xl z-10 w-64 max-h-[80vh] overflow-y-auto">
                 <h3 className="text-lg font-extrabold mb-3 text-gray-800 border-b pb-2">일차별 경로</h3>
                 
@@ -452,8 +416,7 @@ export default function Map() {
                         );
                     })}
                 </div>
-                
-                {/* 데이터가 없을 때 메시지 */}
+
                 {!loading && Object.keys(pathsData).length === 0 && (
                     <div className="mt-4 pt-2 border-t border-gray-100">
                         {authMessage ? (
