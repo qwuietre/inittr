@@ -4,6 +4,7 @@ import "react-datepicker/dist/react-datepicker.css";
 import "../CSSComponent/Basic.css";
 import axios from 'axios';
 import { useNavigate } from "react-router-dom";
+import { FaHome, FaUndo } from "react-icons/fa";
 
 const Basic = () => {
   const [startDate, setStartDate] = useState(new Date());
@@ -61,7 +62,6 @@ const Basic = () => {
         }
       );
 
-      alert(response.data.message);
       navigate("/hotel"); 
     } catch (error) {
       alert(error.response?.data?.detail || "일정 저장 실패");
@@ -89,11 +89,33 @@ const Basic = () => {
     navigate('/');
   };
 
+  const handleGoBack = () => {
+      navigate('/create-event');
+  };
+
   return (
     <div className="Basic-container">
       <h1 className="Basic-main-title">스케줄 관리</h1>
+
+      <div className="Basic-top-right-buttons">
+        <button 
+          onClick={handleGoHome}
+          className="Basic-nav-icon-button"
+          aria-label="홈으로 돌아가기"
+        >
+          <FaHome size={26} color="#4682B4" />
+        </button>
+
+        <button 
+          onClick={handleGoBack}
+          className="Basic-nav-icon-button"
+          aria-label="뒤로 가기"
+        >
+          <FaUndo size={22} color="#4682B4" />
+        </button>
+      </div>
+
       <div className="date-pickers-wrapper main-content-max-width">
-        <button onClick={handleGoHome} className="Basic-back-button">← 홈으로 돌아가기</button>
         <div className="date-picker-container">
           <div className="title">시작 날짜 선택:</div>
           <DatePicker selected={startDate} onChange={(date) => setStartDate(date)} dateFormat="yyyy-MM-dd" />
@@ -120,7 +142,7 @@ const Basic = () => {
         ))}
         <p className="schedule-bottom-hint">
             <br/>
-            시작 시간: 비행기 이륙, 아침 기상 기준<br/>
+            시작 시간: 비행기 착륙, 아침 기상 기준<br/>
             종료 시간: 비행기 이륙, 호텔 도착 기준
         </p>
       </div>

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import '../CSSComponent/Hotel.css';
+import { FaHome, FaUndo } from "react-icons/fa";
 
 const HotelSearch = () => {
     const [cityKeyword, setCityKeyword] = useState("");
@@ -339,10 +340,30 @@ const HotelSearch = () => {
         navigate('/');
     };
 
+    const handleGoBack = () => {
+      navigate('/basic');
+    };
+
     return (
         <div className="hotel-search-container">
             <h2>호텔 검색 및 위치 관리</h2>
-            <button onClick={handleGoHome} className="hotel-back-button">← 홈으로 돌아가기</button>
+                <div className="Basic-top-right-buttons">
+            <button 
+                onClick={handleGoHome}
+                className="Basic-nav-icon-button"
+                aria-label="홈으로 돌아가기"
+            >
+                <FaHome size={26} color="#4682B4" />
+            </button>
+
+            <button 
+                onClick={handleGoBack}
+                className="Basic-nav-icon-button"
+                aria-label="뒤로 가기"
+            >
+                <FaUndo size={22} color="#4682B4" />
+            </button>
+        </div>
             <div className="search-mode-toggle">
                 <button
                     onClick={() => setSearchMode('hotelSearch')}

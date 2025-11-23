@@ -2,6 +2,7 @@ import { useState, useCallback, useMemo } from "react";
 import axios from "axios";
 import "../CSSComponent/Place.css";
 import { useNavigate } from "react-router-dom";
+import { FaHome, FaUndo } from "react-icons/fa";
 
 const API_BASE_URL = "http://localhost:8000/api";
 
@@ -304,10 +305,31 @@ function Place() {
         navigate('/');
     }, [navigate]);
 
+    const handleGoBack = () => {
+      navigate('/hotel');
+    };
+
     return (
         <div className="place-container">
             <h1 className="place-heading">관광지 검색</h1>
-            <button onClick={handleGoHome} className="airport-back-button">← 홈으로 돌아가기</button>
+                  <div className="Place-top-right-buttons">
+            <button 
+                onClick={handleGoHome}
+                className="Place-nav-icon-button"
+                aria-label="홈으로 돌아가기"
+            >
+                <FaHome size={26} color="#4682B4" />
+            </button>
+
+            <button 
+                onClick={handleGoBack}
+                className="Place-nav-icon-button"
+                aria-label="뒤로 가기"
+            >
+                <FaUndo size={22} color="#4682B4" />
+            </button>
+        </div>
+
             <div className="place-searchModeButtons">
                 <button
                     onClick={() => {

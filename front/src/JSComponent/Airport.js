@@ -2,6 +2,7 @@ import { useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import '../CSSComponent/Airport.css';
+import { FaHome} from "react-icons/fa";
     
 const AirportSearch = () => {
     const navigate = useNavigate();
@@ -283,9 +284,13 @@ const AirportSearch = () => {
 
     return (
         <div className="airport-search-container">
-            
-            <button onClick={handleGoHome} className="airport-back-button">← 홈으로 돌아가기</button>
-
+            <button 
+                onClick={handleGoHome}
+                className="airport-back-button"
+                aria-label="홈으로 돌아가기"
+            >
+                <FaHome size={26} color="#4A90E2" />
+            </button>
             <h2>항공편 검색 및 관리</h2>
             {message && <p className={message.includes("실패") ? "airport-error-message" : "airport-success-message"}>{message}</p>}
             <div className="airport-search-input-group">

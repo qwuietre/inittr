@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import '../CSSComponent/ViewSchedules.css';
+import {FaHome} from "react-icons/fa";
 
 export default function ViewSchedules() {
     const navigate = useNavigate();
@@ -107,7 +108,13 @@ export default function ViewSchedules() {
     return (
         <div className="view-schedules-container">
             <div className="view-schedules-box">
-                <button className="view-schedules-back-button" onClick={() => navigate("/")}>← 홈으로 돌아가기</button>
+                <button 
+                    onClick={() => navigate("/")}
+                    className="view-schedules-back-button"
+                    aria-label="홈으로 돌아가기"
+                >
+                    <FaHome size={26} color="#4A90E2" />
+                </button>
                 <h1>내 여행 일정</h1>
                 {error ? (
                     <p className="view-schedules-error-message">{error}</p>

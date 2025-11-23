@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import '../CSSComponent/HotelBooking.css';
+import { FaHome, FaUndo } from "react-icons/fa";
 
 const HotelBooking = () => {
     const { hotelId, offerId } = useParams();
@@ -168,6 +169,10 @@ const HotelBooking = () => {
         navigate('/');
     };
 
+     const handleGoBack = () => {
+        navigate('/hotel');
+    };
+
     if (loading) {
         return <div className="status-message">호텔 정보를 불러오는 중...</div>;
     }
@@ -179,7 +184,23 @@ const HotelBooking = () => {
     return (
         <div className="booking-container">
             <h1 className="booking-title">결제 및 예약</h1>
-            <button onClick={handleGoHome} className="booking-back-button">← 홈으로 돌아가기</button>
+                <div className="booking-top-right-buttons">
+                    <button 
+                        onClick={handleGoHome}
+                        className="booking-nav-icon-button"
+                        aria-label="홈으로 돌아가기"
+                    >
+                        <FaHome size={26} color="#4682B4" />
+                    </button>
+
+                    <button 
+                        onClick={handleGoBack}
+                        className="booking-nav-icon-button"
+                        aria-label="뒤로 가기"
+                    >
+                        <FaUndo size={22} color="#4682B4" />
+                    </button>
+                </div>
             {hotelDetails && (
                 <div className="details-section">
                     <h2 className="hotel-name">{hotelDetails.name}</h2>

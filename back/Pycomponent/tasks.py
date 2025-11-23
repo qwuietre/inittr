@@ -107,7 +107,7 @@ async def fetch_places_by_review(session, seed_node):
         "locationBias": {
             "circle": {
                 "center": {"latitude": seed_node['latitude'], "longitude": seed_node['longitude']},
-                "radius": 3000.0
+                "radius": 7500.0
             }
         }
     }
@@ -257,7 +257,7 @@ async def fetch_all_user_places_from_redis(user_id: str, r):
                 duration = 60
 
             item_type = key_parts[2]
-            if item_type not in ["attraction", "restaurant", "bar", "hotel_offer"]:
+            if item_type not in ["attraction", "restaurant", "bar", "hotel_offer","airport"]:
                  continue
                  
             display_type = "hotel" if item_type == "hotel_offer" else item_dict.get("type", item_dict.get("category", item_type))

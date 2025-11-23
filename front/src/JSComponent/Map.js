@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from 'react-router-dom';
+import "../CSSComponent/Map.css"; 
+import { FaHome, FaUndo } from "react-icons/fa";
 
-// 설정 상수
 const Maps_API_KEY = process.env.REACT_APP_GOOGLE_API_KEY;
 const MAP_ID = process.env.REACT_APP_MAP_ID;
 const API_BASE_URL = "http://localhost:8000";
@@ -16,7 +17,7 @@ const DAY_COLORS = [
 
 const defaultCenter = { lat: 37.5665, lng: 126.9780 };
 
-// Google Maps 스크립트 로더
+// 구글 맵 스크립트 로더 훅
 const useGoogleMapsLoader = ({ googleMapsApiKey, libraries }) => {
     const [isLoaded, setIsLoaded] = useState(false);
 
@@ -36,12 +37,12 @@ const useGoogleMapsLoader = ({ googleMapsApiKey, libraries }) => {
         script.async = true;
 
         script.onload = () => {
-            console.log("Google Maps API script loaded successfully.");
+            console.log("구글 지도 스크립트 로드 완료");
             setIsLoaded(true);
         };
 
         script.onerror = () => {
-            console.error("Google Maps Script failed to load.");
+            console.error("구글 지도 스크립트 로드 실패");
             setIsLoaded(false);
         };
 
@@ -52,8 +53,8 @@ const useGoogleMapsLoader = ({ googleMapsApiKey, libraries }) => {
     return { isLoaded };
 };
 
+// 지도 컴포넌트 메인
 export default function Map() {
-    // --- Refs (DOM 및 지도 객체 관리) ---
     const mapContainerRef = useRef(null);
     const mapInstanceRef = useRef(null);
     
@@ -67,7 +68,6 @@ export default function Map() {
 
     const navigate = useNavigate();
 
-    // --- State ---
     const [pathsData, setPathsData] = useState({});
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -80,6 +80,12 @@ export default function Map() {
         libraries: libraries,
     });
 
+    // gene.js 페이지 이동 핸들러
+    const handleGoHome = () => {
+        navigate('/gene');
+    };
+
+    // 지도 영역 자동 조정
     const adjustMapBounds = useCallback((data, map) => {
         if (!map || !window.google || Object.keys(data).length === 0) return;
 
@@ -105,7 +111,7 @@ export default function Map() {
         }
     }, []);
 
-    // --- [핵심 수정] 장소 정보 가져오기 (Text Search 활용) ---
+    // 장소 상세 정보 조회 및 표시
     const fetchPlaceDetails = (location, map, marker, placeName) => {
         if (!placesServiceRef.current || !infoWindowRef.current) return;
 
@@ -115,14 +121,14 @@ export default function Map() {
                 : null;
 
             const content = `
-                <div style="padding: 5px; max-width: 220px; font-family: sans-serif;">
-                    <h3 style="font-weight: bold; font-size: 16px; margin: 0 0 5px 0;">${place.name}</h3>
-                    <p style="font-size: 12px; color: #666; margin-bottom: 5px;">${place.formatted_address || "주소 정보 없음"}</p>
-                    ${place.rating ? `<div style="color: #f59e0b; font-size: 13px; margin-bottom: 5px;">★ ${place.rating} / 5.0</div>` : ''}
-                    ${photoUrl ? `<img src="${photoUrl}" style="width:100%; height:auto; border-radius:6px; margin-top:5px; object-fit: cover;" />` : ''}
-                    <div style="margin-top:8px;">
-                        <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.name)}&query_place_id=${place.place_id}" target="_blank" style="font-size:12px; color:#3b82f6; text-decoration:none; font-weight:bold;">
-                            Google 지도에서 자세히 보기 →
+                <div class="info-window-wrapper">
+                    <h3 class="info-title">${place.name}</h3>
+                    <p class="info-address">${place.formatted_address || "주소 미확인"}</p>
+                    ${place.rating ? `<div class="info-rating">★ ${place.rating} / 5.0</div>` : ''}
+                    ${photoUrl ? `<img src="${photoUrl}" class="info-image" />` : ''}
+                    <div class="info-link-box">
+                        <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.name)}&query_place_id=${place.place_id}" target="_blank" class="info-link">
+                            구글 지도 상세 보기
                         </a>
                     </div>
                 </div>
@@ -132,12 +138,7 @@ export default function Map() {
         };
 
         if (placeName) {
-            const request = {
-                query: placeName,
-                location: location,
-                radius: 500 
-            };
-
+            const request = { query: placeName, location: location, radius: 500 };
             placesServiceRef.current.textSearch(request, (results, status) => {
                 if (status === window.google.maps.places.PlacesServiceStatus.OK && results.length > 0) {
                     processResult(results[0]);
@@ -146,32 +147,30 @@ export default function Map() {
                 }
             });
         } else {
-             const request = {
-                location: location,
-                radius: 50,
-             };
+             const request = { location: location, radius: 50 };
              placesServiceRef.current.nearbySearch(request, (results, status) => {
                 if (status === window.google.maps.places.PlacesServiceStatus.OK && results.length > 0) {
                     processResult(results[0]);
                 } else {
-                    showBasicInfoWindow(location, map, marker, "알 수 없는 장소");
+                    showBasicInfoWindow(location, map, marker, "장소 정보 없음");
                 }
              });
         }
     };
 
+    // 기본 정보창 표시
     const showBasicInfoWindow = (location, map, marker, title) => {
         infoWindowRef.current.setContent(`
-            <div style="padding: 8px;">
-                <h4 style="font-weight:bold; margin-bottom:4px;">${title}</h4>
-                <p style="font-size:12px; color:#555;">Lat: ${location.lat().toFixed(5)}</p>
-                <p style="font-size:12px; color:#555;">Lng: ${location.lng().toFixed(5)}</p>
+            <div class="info-basic-wrapper">
+                <h4 class="info-basic-title">${title}</h4>
+                <p class="info-coord">Lat: ${location.lat().toFixed(5)}</p>
+                <p class="info-coord">Lng: ${location.lng().toFixed(5)}</p>
             </div>
         `);
         infoWindowRef.current.open(map, marker);
     }
 
-    // --- 지도 렌더링 및 경로 그리기 메인 로직 ---
+    // 지도 및 경로 렌더링
     const renderMapAndPaths = useCallback((data) => {
         if (!isGoogleApiLoaded || !mapContainerRef.current || !window.google || isApiKeyInvalid) {
             return;
@@ -216,7 +215,7 @@ export default function Map() {
 
             pathPoints.forEach((point, idx) => {
                 const position = new GoogleMaps.LatLng(point.lat, point.lng);
-                const placeName = point.name || `Day ${dayIndex + 1} - Point ${idx + 1}`;
+                const placeName = point.name || `Day ${dayIndex + 1} 지점 ${idx + 1}`;
 
                 const marker = new GoogleMaps.Marker({
                     position: position,
@@ -233,9 +232,8 @@ export default function Map() {
                 });
 
                 marker.addListener("click", () => {
-                    infoWindowRef.current.setContent(`<div style="padding:10px; font-size:12px;">'${placeName}' 정보 불러오는 중...</div>`);
+                    infoWindowRef.current.setContent(`<div class="info-basic-wrapper" style="font-size:12px;">${placeName} 정보 로딩 중</div>`);
                     infoWindowRef.current.open(map, marker);
-                    
                     fetchPlaceDetails(position, map, marker, point.name); 
                 });
 
@@ -288,16 +286,15 @@ export default function Map() {
         });
 
         adjustMapBounds(data, map);
-
     }, [isGoogleApiLoaded, isApiKeyInvalid, adjustMapBounds]);
 
-    // --- 서버에서 경로 데이터 가져오기 ---
+    // 경로 데이터 서버 요청
     const fetchPaths = async () => {
         const currentToken = sessionStorage.getItem('access_token');
         
         if (!currentToken) {
             setPathsData({});
-            setAuthMessage("로그인하시면 저장된 경로를 지도에 표시할 수 있습니다.");
+            setAuthMessage("로그인 후 경로 확인 가능");
             setLoading(false);
             return;
         }
@@ -313,11 +310,11 @@ export default function Map() {
 
             if (!response.ok) {
                 if (response.status === 401 || response.status === 403) {
-                    setAuthMessage("인증 토큰이 만료되었거나 유효하지 않습니다. 다시 로그인해주세요.");
+                    setAuthMessage("인증 만료 재로그인 요망");
                 } else if (response.status === 404) {
-                    setAuthMessage("저장된 경로 데이터가 없습니다.");
+                    setAuthMessage("저장된 경로 데이터 없음");
                 } else {
-                    setError(`서버 응답 오류: HTTP ${response.status}`);
+                    setError(`서버 응답 오류 ${response.status}`);
                 }
                 setPathsData({});
                 return;
@@ -327,14 +324,13 @@ export default function Map() {
             setPathsData(data);
             
         } catch (e) {
-            console.error("경로 데이터 가져오기 실패:", e);
-            setError(`데이터 가져오기 오류: ${e.message}`);
+            console.error("경로 데이터 로드 실패", e);
+            setError(`데이터 로드 오류 ${e.message}`);
         } finally {
             setLoading(false);
         }
     };
 
-    // --- useEffect 모음 ---
     useEffect(() => {
         if (isGoogleApiLoaded && !loading && !isApiKeyInvalid && window.google?.maps) {
             renderMapAndPaths(pathsData);
@@ -344,7 +340,7 @@ export default function Map() {
     useEffect(() => {
         if (isApiKeyInvalid) {
             setLoading(false);
-            setError("Google Maps API 키가 설정되지 않았습니다.");
+            setError("구글 지도 API 키 미설정");
             return;
         }
         fetchPaths();
@@ -357,12 +353,11 @@ export default function Map() {
         };
     }, []);
 
-    // --- Render (조건부 렌더링) ---
     if (isApiKeyInvalid) {
         return (
-            <div className="flex justify-center items-center h-screen w-screen bg-gray-100">
-                <p className="text-red-600 font-bold border p-4 bg-white rounded shadow">
-                    API 키 오류: Map.js에서 Maps_API_KEY를 확인하세요.
+            <div className="map-message-container">
+                <p className="map-error-text">
+                    API 키 오류 Map.js 확인 요망
                 </p>
             </div>
         );
@@ -370,12 +365,9 @@ export default function Map() {
 
     if (error) {
         return (
-            <div className="flex flex-col justify-center items-center h-screen w-screen bg-gray-100 gap-4">
+            <div className="map-message-container">
                 <p className="text-red-600 text-lg">{error}</p>
-                <button 
-                    onClick={fetchPaths} 
-                    className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 transition"
-                >
+                <button onClick={fetchPaths} className="map-retry-button">
                     재시도
                 </button>
             </div>
@@ -383,54 +375,51 @@ export default function Map() {
     }
 
     return (
-        <div className="relative w-screen h-screen">
-            <div 
-                ref={mapContainerRef} 
-                className="w-full h-full"
-                style={{ width: '100vw', height: '100vh' }}
-            />
+        <div className="map_wrap">
+            <div id="map" ref={mapContainerRef} />
+
+            <button onClick={handleGoHome} className="home-button">
+                gene.js 이동
+            </button>
 
             {(loading || (!mapInstanceRef.current && isGoogleApiLoaded)) && (
-                <div className="absolute inset-0 flex justify-center items-center bg-white bg-opacity-80 z-20">
-                    <div className="text-xl font-semibold text-gray-700 animate-pulse">
-                        {loading ? "여행 경로 데이터 로딩 중..." : "Google 지도 불러오는 중..."}
+                <div className="loading-overlay">
+                    <div className="loading-text">
+                        {loading ? "경로 데이터 로딩 중" : "구글 지도 로딩 중"}
                     </div>
                 </div>
             )}
 
-            <div className="absolute top-4 right-4 bg-white p-4 rounded-xl shadow-2xl z-10 w-64 max-h-[80vh] overflow-y-auto">
-                <h3 className="text-lg font-extrabold mb-3 text-gray-800 border-b pb-2">일차별 경로</h3>
+            <div className="side-panel">
+                <h3 className="side-panel-title">일차별 경로</h3>
                 
-                <div className="space-y-2">
+                <div className="day-list">
                     {Object.keys(pathsData).map((dayKey) => {
                         const dayIndex = parseInt(dayKey.split('_')[1], 10) - 1;
                         const color = DAY_COLORS[dayIndex % DAY_COLORS.length];
                         return (
-                            <div key={dayKey} className="flex items-center text-sm">
+                            <div key={dayKey} className="day-item">
                                 <span 
+                                    className="color-dot"
                                     style={{ backgroundColor: color }} 
-                                    className="w-4 h-4 rounded-full mr-3 shadow-sm"
                                 ></span>
-                                <span className="font-medium text-gray-700">Day {dayIndex + 1}</span>
+                                <span className="day-text">Day {dayIndex + 1}</span>
                             </div>
                         );
                     })}
                 </div>
 
                 {!loading && Object.keys(pathsData).length === 0 && (
-                    <div className="mt-4 pt-2 border-t border-gray-100">
+                    <div className="auth-section">
                         {authMessage ? (
-                            <div className="text-sm text-center space-y-2">
-                                <p className="text-red-500">{authMessage}</p>
-                                <button 
-                                    onClick={() => navigate('/login')} 
-                                    className="w-full px-3 py-1.5 bg-indigo-600 text-white text-xs rounded hover:bg-indigo-700 transition"
-                                >
-                                    로그인하기
+                            <div className="auth-container">
+                                <p className="auth-message">{authMessage}</p>
+                                <button onClick={() => navigate('/login')} className="login-button">
+                                    로그인
                                 </button>
                             </div>
                         ) : (
-                            <p className="text-sm text-gray-500 text-center">표시할 경로 데이터가 없습니다.</p>
+                            <p className="empty-text">경로 데이터 없음</p>
                         )}
                     </div>
                 )}

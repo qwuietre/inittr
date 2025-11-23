@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Body
+from fastapi import APIRouter, Depends, HTTPException, status, Body, Response
 import redis.asyncio as redis
 import random
 from datetime import datetime, timedelta
@@ -708,26 +708,23 @@ async def get_generated_routes_result(
         
     return {"status": "processing", "message": "경로 생성 중"}
 
-# 세션 데이터 삭제
+# 세션 데이터 삭제 (생성된 경로 제외)
 @router.post("/clear-session")
 async def clear_session_data(
     user_id: str = Depends(get_current_user_id),
     r: redis.Redis = Depends(get_redis_from_pool)
 ):
     user_pattern = f"user:{user_id}:*"
-    exclude_prefixes = (
-        f"user:{user_id}:generated_path:".encode('utf-8'),
-        f"user:{user_id}:ga_result:".encode('utf-8')
-    )
+    exclude_prefix = f"user:{user_id}:generated_path:"
     
     user_keys = [key async for key in r.scan_iter(match=user_pattern)]
     
-    keys_to_delete = [
-        key for key in user_keys if not key.startswith(exclude_prefixes)
-    ] 
+    keys_to_delete = []
+    for key in user_keys:
+        if not key.startswith(exclude_prefix):
+            keys_to_delete.append(key)
     
     if keys_to_delete:
         await r.delete(*keys_to_delete)
-        return {"message": f"{len(keys_to_delete)}개 세션 데이터 삭제 완료"}
     
-    return {"message": "삭제할 데이터 없음"}
+    return Response(status_code=status.HTTP_200_OK)

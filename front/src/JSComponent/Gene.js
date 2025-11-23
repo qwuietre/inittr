@@ -1,7 +1,8 @@
 import { useState, useRef, useCallback } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
-import "../CSSComponent/Gene.css"; // 앞서 제공한 CSS 파일 경로 확인 필요
+import "../CSSComponent/Gene.css";
+import { FaHome, FaMapMarkedAlt } from "react-icons/fa";
 
 const POLLING_INTERVAL = 2000;
 const MAX_POLLING_ATTEMPTS = 30;
@@ -181,17 +182,25 @@ function Gene() {
 
     return (
         <div className="gene-container">
-            {/* [구조 변경] 상단 헤더 영역: 제목과 네비게이션 버튼 그룹화 */}
             <div className="gene-header">
                 <h1 className="gene-title">여행 일정 생성기</h1>
-                <div className="gene-header-buttons">
-                    <button onClick={handleGoToMap} className="gene-nav-btn">
-                        지도 보기
-                    </button>
-                    <button onClick={handleGoHome} className="gene-nav-btn">
-                        ← 홈으로 돌아가기
-                    </button>
-                </div>
+                        <div className="gene-top-right-buttons">
+                            <button 
+                                onClick={handleGoHome}
+                                className="gene-nav-icon-button"
+                                aria-label="홈으로 돌아가기"
+                            >
+                                <FaHome size={26} color="#4682B4" />
+                            </button>
+
+                            <button 
+                                onClick={handleGoToMap}
+                                className="gene-nav-icon-button"
+                                aria-label="뒤로 가기"
+                            >
+                                <FaMapMarkedAlt size={22} color="#4682B4" />
+                            </button>
+                        </div>
             </div>
 
             {/* 상태 메시지 표시 영역 */}

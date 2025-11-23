@@ -314,3 +314,29 @@
     border: 1px solid var(--border-color);
 }
 .airport-flight-segment p { margin: 5px 0; font-size: 0.9em; }
+
+.airport-back-button {
+    position: absolute;
+    top: 25px;
+    right: 25px;
+
+    width: 50px;
+    height: 50px;
+    border-radius: 12px;
+    border: 2px solid #4682B4;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+
+    background-color: transparent;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+}
+
+.airport-back-button:hover {
+    background-color: #F0F8FF;
+    border-color: #315F85;
+    transform: translateY(-2px);
+}

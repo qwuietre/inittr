@@ -2,6 +2,7 @@ import { useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import "../CSSComponent/Restaurant.css";
+import { FaHome, FaUndo } from "react-icons/fa";
 
 const Restaurant = () => {
     const [searchMode, setSearchMode] = useState('placeName');
@@ -187,10 +188,31 @@ const Restaurant = () => {
         navigate('/');
     };
 
+    const handleGoBack = () => {
+        navigate('/place');
+    };
+
+
     return (
         <div className="restaurant-container">
             <h1 className="restaurant-heading">식당 검색</h1>
-            <button onClick={handleGoHome} className="airport-back-button">← 홈으로 돌아가기</button>
+                <div className="restaurant-top-right-buttons">
+                    <button 
+                        onClick={handleGoHome}
+                        className="restaurant-nav-icon-button"
+                        aria-label="홈으로 돌아가기"
+                    >
+                        <FaHome size={26} color="#4682B4" />
+                    </button>
+
+                    <button 
+                        onClick={handleGoBack}
+                        className="restaurant-nav-icon-button"
+                        aria-label="뒤로 가기"
+                    >
+                        <FaUndo size={22} color="#4682B4" />
+                    </button>
+                </div>
             <div className="restaurant-search-mode-buttons">
                 <button
                     className={`restaurant-search-mode-button ${searchMode === 'placeName' ? 'active' : ''}`}

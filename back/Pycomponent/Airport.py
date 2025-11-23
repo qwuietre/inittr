@@ -333,13 +333,12 @@ async def search_flights(
                 detail=f"항공권 검색 네트워크 오류 {e}"
             )
 
-# 세션 데이터 삭제
+# 세션 데이터 삭제 (생성된 경로 제외)
 @router.post("/clear-session")
 async def clear_session_data(
     user_id: str = Depends(get_current_user_id),
     r: redis.Redis = Depends(get_redis_from_pool)
 ):
-
     user_pattern = f"user:{user_id}:*"
     exclude_prefix = f"user:{user_id}:generated_path:"
     
@@ -352,6 +351,5 @@ async def clear_session_data(
     
     if keys_to_delete:
         await r.delete(*keys_to_delete)
-        return {"message": f"{len(keys_to_delete)}개 세션 데이터 삭제 완료"}
     
-    return {"message": "삭제할 데이터 없음"}
+    return Response(status_code=status.HTTP_200_OK)
