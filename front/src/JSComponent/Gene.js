@@ -203,12 +203,10 @@ function Gene() {
                         </div>
             </div>
 
-            {/* 상태 메시지 표시 영역 */}
             <div className="gene-message-box">
                 {message}
             </div>
             
-            {/* 메인 액션 버튼 그룹 */}
             <div className="gene-action-group">
                 <button className="gene-btn gene-btn-primary" onClick={generatePaths} disabled={loading || saving}>
                     {loading ? "경로 계산 중..." : "경로 생성"}
@@ -221,10 +219,8 @@ function Gene() {
                 )}
             </div>
 
-            {/* 로딩 애니메이션 */}
             {loading && <div className="gene-loading-spinner"></div>}
 
-            {/* 생성된 일정 리스트 */}
             {schedules.length > 0 && (
                 <div className="gene-schedule-list">
                     <h2 className="gene-subtitle">생성된 여행 일정</h2>
